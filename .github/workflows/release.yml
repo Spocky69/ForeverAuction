@@ -54,17 +54,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Zip « ForeverAuction-1.1.0.zip » et version « 1.1.0 » sur CurseForge
+      # (sans le « -forever » que l'outil ajoute d'office pour ce jeu).
       - name: Package and publish
         if: github.event_name == 'push'
         uses: BigWigsMods/packager@v2
+        with:
+          args: '-n "{package-name}-{project-version}:{project-version}"'
       - name: Package only
         if: github.event_name == 'workflow_dispatch'
         uses: BigWigsMods/packager@v2
         with:
-          args: -d
+          args: '-d -n "{package-name}-{project-version}:{project-version}"'
       - name: Keep the zip
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: ForeverAuction
           path: .release/*.zip
+          include-hidden-files: true
