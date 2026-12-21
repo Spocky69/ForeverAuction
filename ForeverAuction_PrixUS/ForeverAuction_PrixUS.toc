@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: Forever Auction · Americas prices
+## Title-frFR: Forever Auction · Prix Amériques
+## Title-deDE: Forever Auction · Preise Amerika
+## Title-esES: Forever Auction · Precios América
+## Title-esMX: Forever Auction · Precios América
+## Title-ptBR: Forever Auction · Preços Américas
+## Title-itIT: Forever Auction · Prezzi Americhe
+## Notes: Auction house prices of the Americas region for Forever Auction, loaded only when you play there.
+## Notes-frFR: Prix des hôtels des ventes de la région Amériques pour Forever Auction, chargés seulement quand vous y jouez.
+## Author: Spocky
+## Version: 1.1.0
+## IconTexture: Interface\AddOns\ForeverAuction\Icon
+## Category-enUS: Auctions
+## Category-frFR: Ventes
+## Category-deDE: Auktionen
+## Category-esES: Subastas
+## Category-esMX: Subastas
+## Category-ptBR: Leilões
+## Category-itIT: Aste
+## Dependencies: ForeverAuction
+## LoadOnDemand: 1
+
+Prix.lua

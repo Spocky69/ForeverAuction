@@ -1,0 +1,364 @@
+-- Forever Auction : valeur des recettes, avec les règles de l'app
+-- (packages/wow_data/lib/domain/crafting.dart) : un composant prend le prix
+-- de l'hôtel ou du marchand, le moins cher ; le produit se vend à l'hôtel,
+-- commission déduite ; la montée en compétence coûte les composants divisés
+-- par la chance de gagner un point. Recettes lues dans le jeu
+-- (C_TradeSkillUI) ; prix des marchands et seuils jaune/gris dans Prix.lua.
+local _, ns = ...
+local T = ns.T
+
+local format, floor, tonumber = string.format, math.floor, tonumber
+
+-- Chance estimée d'après la couleur de la recette dans le jeu, quand ses
+-- seuils ne sont pas connus : orange sûre, jaune 1 sur 1 à 1 sur 2, verte
+-- moins d'1 sur 2, grise jamais.
+local DIFFICULTY = Enum and Enum.TradeskillRelativeDifficulty or {}
+local OPTIMAL, MEDIUM, EASY, TRIVIAL = DIFFICULTY.Optimal or 0, DIFFICULTY.Medium or 1, DIFFICULTY.Easy or 2,
+    DIFFICULTY.Trivial or 3
+local ESTIMATES = { [OPTIMAL] = 1, [MEDIUM] = 0.75, [EASY] = 0.25, [TRIVIAL] = 0 }
+
+local vendor, skill  -- tables décodées de Prix.lua, à la première demande
+
+local function Decode(text, width)
+    local out, previous = {}, 0
+    for entry in (text or ""):gmatch("[^,]+") do
+        local fields = {}
+        for field in entry:gmatch("[^:]+") do
+            fields[#fields + 1] = tonumber(field, 36)
+        end
+        if #fields == width then
+            previous = previous + fields[1]
+            out[previous] = width == 2 and fields[2] or { fields[2], fields[3] }
+        end
+    end
+    return out
+end
+
+function ns.VendorPrice(item)
+    local data = ns.PriceData()
+    if not data then
+        return nil
+    end
+    vendor = vendor or Decode(data.vendor, 2)
+    return vendor[item]
+end
+
+-- Seuils jaune et gris de la recette qui fabrique [item], ou nil.
+function ns.SkillRange(item)
+    local data = ns.PriceData()
+    if not (data and item) then
+        return nil
+    end
+    skill = skill or Decode(data.skill, 3)
+    local range = skill[item]
+    if range then
+        return range[1], range[2]
+    end
+end
+
+-- Prix d'un composant : l'hôtel ou le marchand, le moins cher, et sa source.
+function ns.ReagentPrice(item)
+    local info = ns.PriceOf(item)
+    local auction, merchant = info and info.price, ns.VendorPrice(item)
+    if auction and merchant then
+        if merchant < auction then
+            return merchant, "vendor"
+        end
+        return auction, "auction"
+    end
+    if auction then
+        return auction, "auction"
+    end
+    if merchant then
+        return merchant, "vendor"
+    end
+    return nil
+end
+
+-- Composants et produit d'une recette du jeu : { recipe, reagents, output,
+-- quantity }, ou nil.
+function ns.RecipeParts(recipe)
+    local ok, schematic = pcall(C_TradeSkillUI.GetRecipeSchematic, recipe, false)
+    if not (ok and schematic) then
+        return nil
+    end
+    local reagents = {}
+    for _, slot in ipairs(schematic.reagentSlotSchematics or {}) do
+        local reagent = slot.reagents and slot.reagents[1]
+        if slot.required ~= false and reagent and reagent.itemID then
+            reagents[#reagents + 1] = { item = reagent.itemID, quantity = slot.quantityRequired or 1 }
+        end
+    end
+    local low = schematic.quantityMin or 1
+    return { recipe = recipe, reagents = reagents, output = schematic.outputItemID,
+        quantity = (low + (schematic.quantityMax or low)) / 2 }
+end
+
+-- Valeur d'une fabrication : coût des composants (costKnown si tous ont un
+-- prix), prix du produit à l'hôtel, vente nette de la commission, gain si
+-- vendu et économie à fabriquer plutôt qu'acheter.
+function ns.CraftValue(parts)
+    local value = { parts = parts, reagents = {}, cost = 0, costKnown = true, cut = ns.AuctionCut() }
+    for _, reagent in ipairs(parts.reagents) do
+        local unit, source = ns.ReagentPrice(reagent.item)
+        value.reagents[#value.reagents + 1] = { item = reagent.item, quantity = reagent.quantity, unit = unit,
+            source = source }
+        if unit then
+            value.cost = value.cost + unit * reagent.quantity
+        else
+            value.costKnown = false
+        end
+    end
+    local info = parts.output and ns.PriceOf(parts.output)
+    if info then
+        value.product = floor(info.price * parts.quantity + 0.5)
+        value.saleNet = floor(value.product * (1 - value.cut))
+    end
+    if value.costKnown and value.product then
+        value.gain = value.saleNet - value.cost
+        value.saving = value.product - value.cost
+    end
+    return value
+end
+
+-- Chance qu'une fabrication donne un point au niveau [level] : d'après les
+-- seuils de la recette quand ils sont connus (comme l'app), sinon estimée
+-- d'après sa couleur ; le second résultat est vrai pour une estimation.
+function ns.SkillUpChance(output, level, difficulty)
+    local yellow, grey = ns.SkillRange(output)
+    if yellow and level then
+        if level >= grey then
+            return 0, false
+        elseif level < yellow then
+            return 1, false
+        end
+        return (grey - level) / (grey - yellow), false
+    end
+    return ESTIMATES[difficulty], true
+end
+
+-- Métier ouvert : { name, level, max }, ou nil. Dans Forever, la partie du
+-- métier (GetChildProfessionInfo) a un nom mais souvent un niveau 0/0 : le
+-- niveau vient alors du métier de base.
+function ns.Profession()
+    local child = C_TradeSkillUI.GetChildProfessionInfo and C_TradeSkillUI.GetChildProfessionInfo()
+    local base = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
+    local source = (child and (child.maxSkillLevel or 0) > 0) and child or base
+    local name = (base and base.professionName) or (source and source.professionName)
+    if not (source and name) then
+        return nil
+    end
+    return { name = name, id = base and base.professionID, level = (source.skillLevel or 0) + (source.skillModifier or 0),
+        max = source.maxSkillLevel or 0 }
+end
+
+-- ---------------------------------------------------------------------------
+-- Métiers notés
+--
+-- À chaque ouverture de la fenêtre des métiers, ce que le personnage sait
+-- fabriquer est noté avec les composants de chaque recette, pour que la vue
+-- Métiers serve aussi fenêtre fermée (à l'hôtel des ventes) :
+-- ForeverAuctionDB.characters[…].professions[nom] = { level, max, at,
+-- format = 2, recipes = { [recette] = { name, output, quantity, difficulty,
+-- reagents = { { item, quantity } } } } }. Les versions 0.4 à 0.6 ne notaient
+-- que les numéros des recettes (sans format) : rouvrir le métier les complète.
+
+local RECORD_FORMAT = 2
+
+-- Note le métier ouvert et ses recettes apprises, pour le personnage (sauf un
+-- métier d'un autre joueur ou de guilde) ; émet PROFESSION_CHANGED.
+function ns.RecordProfession()
+    if C_TradeSkillUI.IsTradeSkillLinked and C_TradeSkillUI.IsTradeSkillLinked() then
+        return
+    end
+    if (C_TradeSkillUI.IsTradeSkillGuild and C_TradeSkillUI.IsTradeSkillGuild())
+        or (C_TradeSkillUI.IsNPCCrafting and C_TradeSkillUI.IsNPCCrafting()) then
+        return
+    end
+    local profession = ns.Profession()
+    -- Le jeu donne parfois un métier sans nom ni niveau (pendant un changement) : ignoré.
+    if not profession or profession.name == "" or profession.max == 0 then
+        return
+    end
+    local recipes = {}
+    for _, recipe in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
+        local info = C_TradeSkillUI.GetRecipeInfo(recipe)
+        if info and info.learned then
+            local parts = ns.RecipeParts(recipe)
+            recipes[recipe] = { name = info.name, difficulty = info.relativeDifficulty,
+                output = parts and parts.output, quantity = parts and parts.quantity or 1,
+                reagents = parts and parts.reagents or {} }
+        end
+    end
+    local me = ns.MyCharacter()
+    me.professions = me.professions or {}
+    me.professions[""] = nil   -- noté par la version 0.10.6 et avant
+    me.professions[profession.name] = { id = profession.id, level = profession.level, max = profession.max,
+        recipes = recipes, at = time(), format = RECORD_FORMAT }
+    ns.Emit("PROFESSION_CHANGED")
+end
+
+-- Ce que le chat dit quand le joueur doit cliquer l'onglet du métier [name]
+-- lui-même (en combat, ou sans onglet à faire cliquer par le jeu).
+function ns.ClickTabText(name)
+    return format(T("%s : cliquez son onglet à droite de la fenêtre des métiers.",
+        "%s: click its tab on the right of the professions window.",
+        "%s: Klicken Sie auf seinen Reiter rechts am Berufsfenster.",
+        "%s: haz clic en su pestaña a la derecha de la ventana de profesiones.",
+        "%s: clique na aba dele à direita da janela de profissões.",
+        "%s: clicca la sua scheda a destra della finestra delle professioni."), name)
+end
+
+-- Compétence notée du métier de numéro [id] (129 : Secourisme), ou nil.
+function ns.ProfessionLevel(id)
+    for _, profession in pairs(ns.MyProfessions()) do
+        if profession.id == id then
+            return profession.level
+        end
+    end
+end
+
+-- Métiers notés du personnage connecté : [nom] = métier.
+function ns.MyProfessions()
+    return ns.MyCharacter().professions or {}
+end
+
+-- Le métier [name] a-t-il ses recettes notées avec leurs composants ?
+function ns.ProfessionComplete(profession)
+    return profession ~= nil and profession.format == RECORD_FORMAT
+end
+
+-- Composants et produit notés d'une recette, comme ns.RecipeParts, ou nil.
+function ns.RecordedParts(recipe)
+    for _, profession in pairs(ns.MyProfessions()) do
+        local known = ns.ProfessionComplete(profession) and profession.recipes[recipe]
+        if known and #known.reagents > 0 then
+            return { recipe = recipe, reagents = known.reagents, output = known.output, quantity = known.quantity or 1 }
+        end
+    end
+end
+
+-- Ajoute à la liste de courses les composants de [crafts] fabrications de
+-- [recipe] pour le personnage connecté ; la même recette déjà dans sa liste
+-- prend la nouvelle quantité (comme « Ajouter à ma liste » dans l'app). Le
+-- volet de l'hôtel déduit ensuite ce que le personnage possède.
+function ns.AddRecipeToList(recipe, crafts)
+    local parts = ns.RecordedParts(recipe) or ns.RecipeParts(recipe)
+    if not (parts and #parts.reagents > 0 and crafts and crafts > 0) then
+        return false
+    end
+    local group = { goal = "c", crafted = parts.output, crafts = crafts, items = {} }
+    for _, reagent in ipairs(parts.reagents) do
+        group.items[#group.items + 1] = { item = reagent.item, quantity = reagent.quantity * crafts }
+    end
+    ns.List.Add(group)
+    ns.Print(format(T("ajouté à votre liste : %s (%d composants).", "added to your list: %s (%d reagents).",
+        "zu Ihrer Liste hinzugefügt: %s (%d Materialien).", "añadido a tu lista: %s (%d componentes).",
+        "adicionado à sua lista: %s (%d componentes).", "aggiunto alla tua lista: %s (%d componenti)."),
+        ns.GoalLabel(group), #group.items))
+    return true
+end
+
+-- ---------------------------------------------------------------------------
+-- Les trois modes de l'onglet Métiers de l'app (professions_view.dart)
+--
+-- « progress » : les composants à acheter en moyenne pour un point de
+-- compétence (ceux d'une fabrication divisés par la chance de monter), la
+-- recette la moins chère par point en tête, la revente non comptée ; seules
+-- les recettes qui donnent encore des points. « profit » : le bénéfice en
+-- vendant l'objet à l'hôtel, commission déduite, moins les composants ; puis
+-- les recettes qui n'ont qu'une partie des prix. « sale » : ce que rapporte
+-- la vente, commission déduite, moins les composants qui manquent au
+-- personnage (ceux qu'il a, dans ses sacs, sa banque ou son courrier, ne
+-- coûtent rien) ; seuls les objets en vente à l'hôtel. L'app, qui ne voit pas
+-- les sacs, compte tous les composants comme déjà là.
+ns.CRAFT_MODES = { "progress", "profit", "sale" }
+
+local function Rank(row, mode)
+    if mode == "progress" then
+        return row.perPoint and 0 or 2
+    elseif mode == "sale" then
+        if not row.value.product then
+            return 2
+        end
+        -- Un composant manquant sans prix : la vente seule, en second.
+        return row.saleOwned and 0 or 1
+    end
+    if row.value.gain then
+        return 0
+    end
+    return (row.value.product or row.value.cost > 0) and 1 or 2
+end
+
+local function Score(row, mode)
+    if mode == "progress" then
+        return -(row.perPoint or 0)
+    elseif mode == "sale" then
+        return row.saleOwned or row.value.saleNet or 0
+    end
+    return row.value.gain or row.value.cost
+end
+
+-- Recettes du métier noté [name] pour le mode [mode] : { name, level, max,
+-- complete, capped, rows (triées, celles qui ont un chiffre), all ([recette]
+-- = ligne, toutes), hidden (sans chiffre) } ; nil si le métier n'est pas noté.
+-- Une ligne : { recipe, name, difficulty, parts, value, chance, estimated,
+-- perPoint }.
+function ns.CraftList(name, mode)
+    local profession = ns.MyProfessions()[name]
+    if not profession then
+        return nil
+    end
+    local out = { name = name, level = profession.level, max = profession.max,
+        complete = ns.ProfessionComplete(profession), rows = {}, all = {}, hidden = 0,
+        capped = mode == "progress" and (profession.max or 0) > 0 and profession.level >= profession.max }
+    if not out.complete then
+        return out
+    end
+    for recipe, known in pairs(profession.recipes) do
+        if #known.reagents > 0 then
+            local parts = { recipe = recipe, reagents = known.reagents, output = known.output,
+                quantity = known.quantity or 1 }
+            local value = ns.CraftValue(parts)
+            local chance, estimated = ns.SkillUpChance(known.output, profession.level, known.difficulty)
+            local row = { recipe = recipe, name = known.name, difficulty = known.difficulty, parts = parts,
+                value = value, chance = chance, estimated = estimated }
+            if value.costKnown and chance and chance > 0 then
+                row.perPoint = floor(value.cost / chance + 0.5)
+            end
+            -- Vente : ce que coûtent les composants qui manquent pour une fabrication.
+            if value.saleNet then
+                local missing, priced = 0, true
+                for _, reagent in ipairs(value.reagents) do
+                    local short = math.max(0, reagent.quantity - ns.Owned(nil, reagent.item))
+                    if short > 0 then
+                        if reagent.unit then
+                            missing = missing + reagent.unit * short
+                        else
+                            priced = false
+                        end
+                    end
+                end
+                row.missingCost = missing
+                row.saleOwned = priced and value.saleNet - missing or nil
+            end
+            row.rank, row.score = Rank(row, mode), Score(row, mode)
+            out.all[recipe] = row
+            if row.rank < 2 then
+                out.rows[#out.rows + 1] = row
+            else
+                out.hidden = out.hidden + 1
+            end
+        end
+    end
+    table.sort(out.rows, function(a, b)
+        if a.rank ~= b.rank then
+            return a.rank < b.rank
+        elseif a.score ~= b.score then
+            return a.score > b.score
+        end
+        return a.recipe < b.recipe
+    end)
+    return out
+end
+

@@ -1,0 +1,70 @@
+## Interface: 16001
+## Title: Forever Auction
+## Notes: Auction house prices in item tooltips, one shopping list, the best gear on sale, profession leveling and dungeon and raid prep.
+## Notes-frFR: Prix de l'hôtel des ventes dans l'infobulle des objets, une liste de courses, le meilleur équipement en vente, les métiers et la préparation des donjons et raids.
+## Notes-deDE: Auktionshauspreise im Tooltip der Gegenstände, eine Einkaufsliste, die beste Ausrüstung im Angebot, Berufe sowie Dungeon- und Schlachtzugsvorbereitung.
+## Notes-esES: Precios de la casa de subastas en la descripción de los objetos, una lista de compras, el mejor equipo a la venta, profesiones y preparación de mazmorras y bandas.
+## Notes-esMX: Precios de la casa de subastas en la descripción de los objetos, una lista de compras, el mejor equipo a la venta, profesiones y preparación de mazmorras y bandas.
+## Notes-ptBR: Preços da casa de leilões na descrição dos itens, uma lista de compras, o melhor equipamento à venda, profissões e preparação de masmorras e raides.
+## Notes-itIT: Prezzi della casa d'aste nella descrizione degli oggetti, una lista della spesa, il miglior equipaggiamento in vendita, professioni e preparazione di spedizioni e incursioni.
+## Author: Spocky
+## Version: 1.1.0
+## X-Curse-Project-ID: 1888823
+## IconTexture: Interface\AddOns\ForeverAuction\Icon
+## Category-enUS: Auctions
+## Category-frFR: Ventes
+## Category-deDE: Auktionen
+## Category-esES: Subastas
+## Category-esMX: Subastas
+## Category-ptBR: Leilões
+## Category-itIT: Aste
+## SavedVariables: ForeverAuctionDB
+## SavedVariablesPerCharacter: ForeverAuctionCharDB
+
+# Socle : textes, mise en forme, événements.
+Locale.lua
+Core.lua
+
+# Tables générées depuis le code de l'app (tool/addon_gear.dart).
+data\Rules.lua
+data\PrepData.lua
+
+# Modèles : sans fenêtre, testés hors du jeu.
+model\Prices.lua
+model\Scan.lua
+model\Inventory.lua
+model\Transfer.lua
+model\List.lua
+model\Market.lua
+model\Crafting.lua
+model\Gear.lua
+model\Character.lua
+model\GearPlan.lua
+model\Outfit.lua
+model\Prep.lua
+model\Spec.lua
+
+# Interface partagée : icônes, lignes et onglets, infobulle, import, volet.
+ui\Icons.lua
+ui\Kit.lua
+ui\Tooltip.lua
+ui\Import.lua
+ui\Dock.lua
+ui\Options.lua
+
+# Vues du volet.
+views\ListView.lua
+views\GearView.lua
+views\CraftView.lua
+views\PrepView.lua
+views\TrendsView.lua
+
+# Fenêtres du jeu qui reçoivent l'addon, et le bouton de la minimap.
+hosts\Auction.lua
+hosts\Character.lua
+hosts\Professions.lua
+hosts\Instances.lua
+hosts\Minimap.lua
+
+Probe.lua
+Commands.lua
