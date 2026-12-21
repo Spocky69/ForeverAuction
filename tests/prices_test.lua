@@ -86,30 +86,57 @@ end)
 -- ---------------------------------------------------------------------------
 -- Infobulle
 
-test("une seule ligne : le prix, l'écart au prix habituel des 7 jours et le bon moment pour acheter", function()
+test("une seule ligne : le prix, l'âge du relevé et l'écart au prix habituel des 7 jours, sans « achetez »", function()
     local game = StartInEurope()
-    expectEqual(game:hover(2589), "Prix HV (1200 en vente) | 37c  |cff40ff40-26 %|r|cff9d9d9d sur 7 j|r  |cff40ff40achetez|r")
+    expectEqual(game:hover(2589), "Prix HV (1200 en vente) | 37c|cff9d9d9d (il y a 1 h)|r  |cff40ff40-26 %|r|cff9d9d9d sur 7 j|r  |cff40ff40gain 35c|r")
 end)
 
-test("un prix haut dit le bon moment pour vendre, sur la même ligne", function()
+test("une pile des sacs a le prix de la pile, avec « x » et le nombre ; une seule, le prix de l'objet", function()
     local game = StartInEurope()
-    expectEqual(game:hover(765), "Prix HV (10 en vente) | 1s 0c  |cffff6060+67 %|r|cff9d9d9d sur 7 j|r  |cff40ff40vendez|r")
+    game.bags[0] = { { 2589, 20 }, { 2589, 1 } }
+    expectEqual(game:hoverBag(0, 1),
+        "Prix HV (1200 en vente) | 7s 40c|cff9d9d9d x20 (il y a 1 h)|r  |cff40ff40-26 %|r|cff9d9d9d sur 7 j|r  |cff40ff40gain 7s 3c|r")
+    expectEqual(game:hoverBag(0, 2), "Prix HV (1200 en vente) | 37c|cff9d9d9d (il y a 1 h)|r  |cff40ff40-26 %|r|cff9d9d9d sur 7 j|r  |cff40ff40gain 35c|r")
+    -- Un sac qui regroupe les piles (EllesmereUI) : le total montré sur l'icône (34), pas la pile de l'infobulle (14).
+    game.bags[0][3] = { 2589, 14 }
+    expectContains(game:hoverBag(0, 3, 34), "| 12s 58c|cff9d9d9d x34 (il y a 1 h)|r")
+    expectContains(game:hoverBag(0, 3, 14), "| 5s 18c|cff9d9d9d x14 (il y a 1 h)|r")
+    -- Un lien (chat, liste) : le prix de l'objet.
+    expectContains(game:hover(2589), "| 37c|cff9d9d9d (il y a 1 h)|r")
 end)
 
-test("un marché trop petit, un écart anormal ou trop faible ne donnent pas de bon moment", function()
+test("gain ou perte d'une vente à l'hôtel plutôt qu'au marchand, commission de l'hôtel affiché déduite", function()
+    local game = StartInEurope()
+    -- 37c à l'hôtel, 5 % de commission : 35c ; le marchand en donne 40c : perte de 5c.
+    game.sellPrices = { [2589] = 40 }
+    expectContains(game:hover(2589), "  |cffff6060perte 5c|r")
+    -- Une pile de 20 : 7s 3c contre 8s 0c.
+    game.bags[0] = { { 2589, 20 } }
+    expectContains(game:hoverBag(0, 1), "  |cffff6060perte 97c|r")
+    -- À l'hôtel neutre : 60c, 15 % de commission, 51c ; sans prix du marchand, tout est gain.
+    game.sellPrices = nil
+    game:openAuctionHouse(nil)
+    expectContains(game:hover(2589), "| 60c")
+    expectContains(game:hover(2589), "  |cff40ff40gain 51c|r")
+end)
+
+test("un prix haut est en rouge, sans « vendez »", function()
+    local game = StartInEurope()
+    expectEqual(game:hover(765), "Prix HV (10 en vente) | 1s 0c|cff9d9d9d (il y a 1 h)|r  |cffff6060+67 %|r|cff9d9d9d sur 7 j|r  |cff40ff40gain 95c|r")
+end)
+
+test("un marché trop petit, un écart anormal ou trop faible gardent leur ligne unique", function()
     local game = StartInEurope()
     for _, item in ipairs({ 2770, 2772, 118 }) do
         local tooltip = game:hover(item)
         expectContains(tooltip, "Prix HV", tostring(item))
-        expectNotContains(tooltip, "achetez", tostring(item))
-        expectNotContains(tooltip, "vendez", tostring(item))
         expectNotContains(tooltip, "\n", tostring(item))
     end
 end)
 
 test("l'infobulle suit la langue du jeu", function()
     local game = StartInEurope({ locale = "deDE" })
-    expectEqual(game:hover(765), "AH-Preis (10 im Angebot) | 1s 0c  |cffff6060+67 %|r|cff9d9d9d ggü. 7 T.|r  |cff40ff40verkaufen|r")
+    expectEqual(game:hover(765), "AH-Preis (10 im Angebot) | 1s 0c|cff9d9d9d (vor 1 Std.)|r  |cffff6060+67 %|r|cff9d9d9d ggü. 7 T.|r  |cff40ff40Gewinn 95c|r")
 end)
 
 test("un objet sans prix ne change pas l'infobulle", function()

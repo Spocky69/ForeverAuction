@@ -242,7 +242,8 @@ local function newTooltip()
     function tip:IsForbidden() return false end
     function tip:GetItem() return nil, nil end
     function tip:HasScript() return false end
-    function tip:SetOwner() end
+    function tip:SetOwner(owner) self.owner = owner end
+    function tip:GetOwner() return self.owner end
     function tip:SetItemByID(item) self.item = item end
     function tip:SetText(text) self.lines = { text } end
     function tip:SetInventoryItem(_, slot) self.inventorySlot = slot end
@@ -301,6 +302,11 @@ function Game.start(options)
         GetItemID = function(location) return location and location.item end,
         GetItemIconByID = function() return 134400 end,
         GetItemInfo = function(item)
+            -- game.sellPrices[objet] : ce que le marchand en donne (11e valeur).
+            local sell = game.sellPrices and game.sellPrices[item]
+            if sell then
+                return game.itemNames[item] or "objet", item, 1, 1, 1, "", "", 20, "", 0, sell
+            end
             local data = game.itemData[item]
             if data then
                 return data.name or "objet", item, 2, data.itemLevel, data.requiredLevel
@@ -618,6 +624,16 @@ function Game.start(options)
     end
 
     -- Lignes ajoutées à l'infobulle d'un objet, « gauche | droite ».
+    -- Survole la pile du sac [bag], case [slot] : l'infobulle sait d'où vient
+    -- l'objet ; [shown] : le nombre sur l'icône d'un sac qui regroupe les piles.
+    function game:hoverBag(bag, slot, shown)
+        GameTooltip.processingInfo = { getterName = "GetBagItem", getterArgs = { bag, slot } }
+        GameTooltip.owner = { count = shown }
+        local text = self:hover(self.bags[bag][slot][1])
+        GameTooltip.processingInfo, GameTooltip.owner = nil, nil
+        return text
+    end
+
     function game:hover(itemID)
         GameTooltip.lines = {}
         for _, hook in ipairs(self.tooltipHooks) do

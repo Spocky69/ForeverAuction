@@ -111,9 +111,29 @@ local Record = ns.Once(ns.RecordProfession)
 
 ns.On("PLAYER_LOGIN", Migrate)
 
+-- Noms des métiers dans la langue du jeu, d'après les onglets de la fenêtre
+-- ([numéro du métier] = nom) : les métiers notés dans une autre langue les
+-- prennent (ns.RenameProfessions).
+local function TabNames()
+    local frame = Frame()
+    local tabs = type(frame) == "table" and rawget(frame, "rightProfessionTabs")
+    local names = {}
+    for _, tab in ipairs(type(tabs) == "table" and tabs or {}) do
+        local id, name = rawget(tab, "skillLine"), rawget(tab, "tooltipText")
+        if type(id) == "number" and type(name) == "string" and name ~= "" then
+            names[id] = name
+        end
+    end
+    return names
+end
+
 ns.On("TRADE_SKILL_SHOW", function()
     ns.RecordProfession()
     Open(false)
+    -- Les onglets se posent après l'ouverture.
+    C_Timer.After(0, function()
+        ns.RenameProfessions(TabNames())
+    end)
 end)
 
 ns.On("TRADE_SKILL_LIST_UPDATE", Record)

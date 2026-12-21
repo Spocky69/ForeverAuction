@@ -195,7 +195,53 @@ function ns.RecordProfession()
     me.professions[""] = nil   -- noté par la version 0.10.6 et avant
     me.professions[profession.name] = { id = profession.id, level = profession.level, max = profession.max,
         recipes = recipes, at = time(), format = RECORD_FORMAT }
+    -- Un métier n'a qu'une entrée : celle notée sous un autre nom (le jeu
+    -- était dans une autre langue : « Alchimie » puis « Alchemy ») part.
+    for name, other in pairs(me.professions) do
+        if name ~= profession.name and profession.id and other.id == profession.id then
+            me.professions[name] = nil
+        end
+    end
     ns.Emit("PROFESSION_CHANGED")
+end
+
+-- Les métiers notés prennent les noms que le jeu leur donne [names] ([numéro]
+-- = nom, d'après les onglets de la fenêtre des métiers) : après un changement
+-- de langue du jeu, un métier noté dans l'ancienne langue change de nom (le
+-- plus récent gagne s'il était noté dans les deux), et le métier choisi du
+-- volet le suit. Pour tous les personnages.
+function ns.RenameProfessions(names)
+    local changed = false
+    for _, character in pairs(ForeverAuctionDB and ForeverAuctionDB.characters or {}) do
+        local professions = character.professions or {}
+        -- Les noms à changer d'abord : une table ne prend pas de clé nouvelle pendant qu'on la parcourt.
+        local moves = {}
+        for name, profession in pairs(professions) do
+            local wanted = profession.id and names[profession.id]
+            if wanted and wanted ~= "" and wanted ~= name then
+                moves[#moves + 1] = { name, wanted }
+            end
+        end
+        for _, move in ipairs(moves) do
+            local name, wanted = move[1], move[2]
+            local profession = professions[name]
+            if profession then
+                local other = professions[wanted]
+                if not other or (other.at or 0) < (profession.at or 0) then
+                    professions[wanted] = profession
+                end
+                professions[name] = nil
+                changed = true
+                local craft = ForeverAuctionCharDB and ForeverAuctionCharDB.craft
+                if craft and craft.profession == name then
+                    craft.profession = wanted
+                end
+            end
+        end
+    end
+    if changed then
+        ns.Emit("PROFESSION_CHANGED")
+    end
 end
 
 -- Ce que le chat dit quand le joueur doit cliquer l'onglet du métier [name]
@@ -299,6 +345,14 @@ local function Score(row, mode)
     return row.value.gain or row.value.cost
 end
 
+-- Nom d'une recette dans la langue du jeu (la recette est un sort), sinon
+-- celui noté (dans la langue du jeu d'alors).
+local function RecipeName(recipe, known)
+    local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(recipe)
+        or (GetSpellInfo and (GetSpellInfo(recipe)))
+    return type(name) == "string" and name ~= "" and name or known.name
+end
+
 -- Recettes du métier noté [name] pour le mode [mode] : { name, level, max,
 -- complete, capped, rows (triées, celles qui ont un chiffre), all ([recette]
 -- = ligne, toutes), hidden (sans chiffre) } ; nil si le métier n'est pas noté.
@@ -321,7 +375,7 @@ function ns.CraftList(name, mode)
                 quantity = known.quantity or 1 }
             local value = ns.CraftValue(parts)
             local chance, estimated = ns.SkillUpChance(known.output, profession.level, known.difficulty)
-            local row = { recipe = recipe, name = known.name, difficulty = known.difficulty, parts = parts,
+            local row = { recipe = recipe, name = RecipeName(recipe, known), difficulty = known.difficulty, parts = parts,
                 value = value, chance = chance, estimated = estimated }
             if value.costKnown and chance and chance > 0 then
                 row.perPoint = floor(value.cost / chance + 0.5)

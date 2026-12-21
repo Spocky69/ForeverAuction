@@ -398,6 +398,61 @@ test("le métier ouvert et ses recettes apprises sont notés pour le personnage,
     expectEqual(potion.reagents[1].quantity, 2)
 end)
 
+test("changement de langue du jeu : le même métier n'a qu'une entrée, la plus récente", function()
+    local game = Start()
+    -- Noté hier, jeu en anglais.
+    local me = ForeverAuction.MyCharacter()
+    me.professions = { Alchemy = { id = 171, level = 50, max = 150, format = 2, at = NOW - 86400,
+        recipes = { [3447] = { name = "Lesser Healing Potion", difficulty = 0, output = 858, quantity = 1,
+            reagents = { { item = 2589, quantity = 2 } } } } } }
+    -- Rouvert aujourd'hui, jeu en français.
+    game.profession = { professionID = 171, professionName = "Alchimie", skillLevel = 60, maxSkillLevel = 150, skillModifier = 0 }
+    game:openProfession()
+    expectEqual(me.professions.Alchemy, nil, "l'entrée anglaise part")
+    expectEqual(me.professions.Alchimie.level, 60)
+    local view = CraftView(game)
+    game:click(view.profession)
+    expectEqual(#view.menu.list.entries, 1, "un seul métier dans le menu")
+end)
+
+test("un métier noté dans l'autre langue prend le nom de son onglet ; le métier choisi le suit", function()
+    local game = Start()
+    local me = ForeverAuction.MyCharacter()
+    me.professions = { Cooking = { id = 185, level = 207, max = 225, format = 2, at = NOW - 86400,
+        recipes = { [2545] = { name = "Stew", difficulty = 0, output = 2684, quantity = 1, reagents = {} } } },
+        Cuisine = { id = 185, level = 150, max = 225, format = 2, at = NOW - 2 * 86400, recipes = {} } }
+    ForeverAuctionCharDB.craft = { mode = "progress", profession = "Cooking" }
+    -- Les noms du jeu : la plus récente des deux entrées gagne, le métier choisi du volet suit.
+    ForeverAuction.RenameProfessions({ [185] = "Cuisine" })
+    expectEqual(me.professions.Cooking, nil)
+    expectEqual(me.professions.Cuisine.level, 207, "la plus récente des deux gagne")
+    expectEqual(ForeverAuctionCharDB.craft.profession, "Cuisine")
+    -- Fenêtre ouverte : les onglets donnent les noms.
+    me.professions.Fishing = { id = 356, level = 150, max = 225, format = 2, at = NOW - 86400, recipes = {} }
+    local tab = CreateFrame("Frame", nil, ProfessionsFrame)
+    tab.tooltipText, tab.skillLine, tab.shown = "Pêche", 356, true
+    ProfessionsFrame.rightProfessionTabs = { tab }
+    game.profession = { professionID = 171, professionName = "Alchimie", skillLevel = 60, maxSkillLevel = 150, skillModifier = 0 }
+    game:openProfession()
+    expectEqual(me.professions.Fishing, nil)
+    expectEqual(me.professions["Pêche"].level, 150)
+    ProfessionsFrame.rightProfessionTabs = nil
+end)
+
+test("les recettes prennent leur nom dans la langue du jeu, sinon celui noté", function()
+    local game = Start()
+    game:openProfession()
+    C_Spell = { GetSpellName = function(id) return id == 3447 and "Lesser Healing Potion" or nil end }
+    local list = ForeverAuction.CraftList("Alchimie", "profit")
+    local names = {}
+    for _, row in pairs(list.all) do
+        names[row.recipe] = row.name
+    end
+    expectEqual(names[3447], "Lesser Healing Potion")
+    expectEqual(names[2330], "Potion de soins mineure", "le nom noté quand le jeu n'en donne pas")
+    C_Spell = nil
+end)
+
 test("le métier d'un autre joueur n'est pas noté", function()
     local game = Start()
     game.linked = true

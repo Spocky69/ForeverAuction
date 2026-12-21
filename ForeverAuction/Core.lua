@@ -145,7 +145,8 @@ end
 -- ---------------------------------------------------------------------------
 -- Options du joueur (page d'options, ui/Options.lua), pour tout le compte :
 -- ForeverAuctionDB.options[clé]. autoScan : relevé complet à l'ouverture de
--- l'hôtel des ventes (non d'office).
+-- l'hôtel des ventes (non d'office) ; hideTooltip : pas de ligne dans
+-- l'infobulle des objets (montrée d'office).
 function ns.Option(key)
     local options = ForeverAuctionDB and ForeverAuctionDB.options
     return options and options[key] or false

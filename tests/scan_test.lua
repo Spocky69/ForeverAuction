@@ -27,7 +27,13 @@ test("un prix vu en naviguant, plus récent que le serveur, passe devant", funct
     }
     game:fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     local tooltip = game:hover(2589)
-    expectEqual(tooltip, "Prix HV (800 en vente) | 39c  |cff40ff40-22 %|r|cff9d9d9d sur 7 j|r  |cff40ff40achetez|r")
+    expectEqual(tooltip,
+        "Prix HV (800 en vente) | 39c|cff9d9d9d (il y a 0 min)|r  |cff40ff40-22 %|r|cff9d9d9d sur 7 j|r  |cff40ff40gain 37c|r")
+    -- L'âge du relevé suit : heures, puis jours.
+    game.now = game.now + 5 * 3600
+    expectContains(game:hover(2589), "39c|cff9d9d9d (il y a 5 h)|r")
+    game.now = game.now + 3 * 24 * 3600
+    expectContains(game:hover(2589), "39c|cff9d9d9d (il y a 3 j)|r")
 end)
 
 test("les lignes ajoutées en naviguant sont notées aussi", function()

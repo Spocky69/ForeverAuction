@@ -376,7 +376,7 @@ test("la zone des améliorations : ce que la tenue change, puis les objets à ac
         end
     end
     expectEqual(items, 5)
-    -- Cliquer un objet ouvre les choix de son emplacement.
+    -- Loin de l'hôtel, cliquer un objet ouvre les choix de son emplacement.
     for i, row in ipairs(rows) do
         if row.item == 6100 then
             game:click(view.upgrades.list.rows[i])
@@ -384,6 +384,27 @@ test("la zone des améliorations : ce que la tenue change, puis les objets à ac
         end
     end
     expectEqual(view.choices.shown, true)
+end)
+
+test("à l'hôtel des ventes, cliquer un objet à acheter le cherche, sans ouvrir les choix", function()
+    local game = Start()
+    game:openAuctionHouse("Alliance")
+    local dock = game:dock()
+    game:click(dock.tabs.buttons.gear)
+    game:runTimers()
+    local view = dock.customs.gear
+    Pick(game, view, view.profile, 2)
+    local rows = view.upgrades.list.entries
+    local first
+    for i, row in ipairs(rows) do
+        if row.item then
+            first = i
+            break
+        end
+    end
+    game:click(view.upgrades.list.rows[first])
+    expectEqual(#game.searches, 1)
+    expectEqual(view.choices.shown ~= true, true, "les choix restent fermés")
 end)
 
 test("la liste des choix remplace la poupée, qui revient au retour ou après un choix", function()

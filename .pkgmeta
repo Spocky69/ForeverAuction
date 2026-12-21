@@ -1,0 +1,20 @@
+# Paquet CurseForge, fait par BigWigsMods/packager (.github/workflows/release.yml)
+# à chaque tag poussé. Le dépôt a trois addons en sous-dossiers : l'addon
+# principal remonte au niveau du paquet, les prix vont à côté ; les dossiers
+# de travail restent hors du zip.
+package-as: ForeverAuction
+enable-nolib-creation: no
+
+move-folders:
+  ForeverAuction/ForeverAuction: ForeverAuction
+  ForeverAuction/ForeverAuction_PrixEU: ForeverAuction_PrixEU
+  ForeverAuction/ForeverAuction_PrixUS: ForeverAuction_PrixUS
+
+ignore:
+  - tests
+  - curseforge
+  - CURSEFORGE.md
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

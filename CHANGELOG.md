@@ -1,10 +1,16 @@
 # Forever Auction
 
-## 1.1.0 (20 December 2026)
+## 1.1.0 (21 December 2026)
+
+Restart the game after updating: a /reload is not enough for this version (it adds a file).
 
 - Options page in the game's options (Esc > Options > AddOns > Forever Auction, or `/fah options`).
+- Options: show or hide the Forever Auction line in item tooltips, and choose what it shows (number listed, scan date, change over 7 days, gain or loss when selling), with a live preview.
 - Option: an automatic full scan each time you open the auction house, at most one every 15 minutes (the game's limit). A scan started by another addon, such as Auctionator, counts too.
-- The item tooltip gets a single line: price, change against the usual price of the last 7 days, buy or sell hint, and list, follow and alert icons.
+- The item tooltip gets a single line: price of the hovered stack (x20) and how old it is, change against the usual price of the last 7 days, gain or loss of selling at the auction house (cut deducted) rather than to a merchant, and list, follow and alert icons. Bags that merge stacks into one icon (EllesmereUI) get the count shown on the icon.
+- Gear: at the auction house, clicking an item to buy searches it.
+- Professions: after switching the game language, a profession no longer shows twice in the menu, and recipe names follow the game language.
+- Prices for the Europe and Americas regions from the hourly scans of 21 December 2026.
 
 ## 1.0.0 (20 December 2026)
 

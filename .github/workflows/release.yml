@@ -1,0 +1,70 @@
+# Publication de Forever Auction sur CurseForge.
+#
+# Un tag poussé (« 1.1.0 », ou « 1.2.0-beta » pour une bêta) : les tests,
+# puis BigWigsMods/packager fait le zip (.pkgmeta) et l'envoie au projet du
+# toc (X-Curse-Project-ID), version de jeu Forever (interface 16001), avec
+# CHANGELOG.md ; il crée aussi la version GitHub avec le zip. Le tag doit
+# être la version des trois toc.
+#
+# Lancé à la main (onglet Actions, « Run workflow ») : les tests et le zip
+# seulement, rien n'est envoyé ; le zip est gardé dans le résultat du run.
+#
+# Secret du dépôt : CF_API_KEY (jeton d'API CurseForge).
+name: Release
+
+on:
+  push:
+    tags:
+      - "*"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lua tests
+        run: |
+          pip install lupa
+          python -I tests/run.py
+      - name: Tag matches the toc versions
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          for toc in ForeverAuction/ForeverAuction.toc ForeverAuction_PrixEU/ForeverAuction_PrixEU.toc ForeverAuction_PrixUS/ForeverAuction_PrixUS.toc; do
+            version=$(grep -m1 '^## Version:' "$toc" | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+            if [ "$version" != "$tag" ]; then
+              echo "$toc : version $version, tag $GITHUB_REF_NAME"
+              exit 1
+            fi
+          done
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Package and publish
+        if: github.event_name == 'push'
+        uses: BigWigsMods/packager@v2
+      - name: Package only
+        if: github.event_name == 'workflow_dispatch'
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -d
+      - name: Keep the zip
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ForeverAuction
+          path: .release/*.zip

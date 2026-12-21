@@ -156,7 +156,7 @@ test("l'infobulle marque d'icônes la liste (quantité totale), le suivi et l'al
     Import(game, EXAMPLE)
     -- 20 pour l'équipement et 6 pour la potion ; 37 pc au serveur, seuil 37 pc : atteinte.
     expectEqual(Plain(game:hover(2589)), "Prix HV (1200 en vente)  [panier]26 [étoile] [cloche verte] | "
-        .. "37c  |cff40ff40-26 %|r|cff9d9d9d sur 7 j|r  |cff40ff40achetez|r")
+        .. "37c|cff9d9d9d (il y a 1 h)|r  |cff40ff40-26 %|r|cff9d9d9d sur 7 j|r  |cff40ff40gain 35c|r")
 end)
 
 test("un objet sans prix mais dans la liste a quand même sa ligne", function()

@@ -3,7 +3,7 @@
 **Plan your purchases in World of Warcraft Forever, right where you play.** Forever Auction adds auction house prices to item tooltips and a side panel next to the game windows: the auction house, your character, your professions, the group finder and the world map. A minimap button opens the auction house panel anywhere.
 
 ### Prices everywhere
-- One line in every item tooltip: the current auction house price, how it compares with the usual price of the last 7 days, whether it is a good time to buy or to sell, and icons when the item is on your list, followed or under an alert.
+- One line in every item tooltip: the auction house price of the hovered stack (x20) and how old it is, how it compares with the usual price of the last 7 days, the gain or loss of selling it at the auction house (cut deducted) rather than to a merchant, and icons when the item is on your list, followed or under an alert. Options choose what it shows, with a preview.
 - Prices come with the addon (updated from hourly auction house scans) and from your own searches and full scans, whichever is more recent. The auction house of your faction, or the neutral one, is picked for you.
 - Optional: an automatic full scan each time you open the auction house, at most one every 15 minutes, the game's limit (Esc > Options > AddOns > Forever Auction).
 
@@ -43,7 +43,7 @@ The addon has no internet access and sends nothing anywhere. Price data: Blizzar
 **Préparez vos achats dans World of Warcraft Forever, là où vous jouez.** Forever Auction ajoute les prix de l'hôtel des ventes dans l'infobulle des objets, et un volet à côté des fenêtres du jeu : l'hôtel des ventes, votre personnage, vos métiers, la recherche de groupe et la carte du monde. Un bouton sur la minimap ouvre le volet de l'hôtel des ventes partout.
 
 ### Les prix partout
-- Une ligne dans l'infobulle de chaque objet : le prix actuel à l'hôtel des ventes, son écart avec le prix habituel des 7 derniers jours, s'il est temps d'acheter ou de vendre, et des icônes quand l'objet est dans votre liste, suivi ou sous alerte.
+- Une ligne dans l'infobulle de chaque objet : le prix à l'hôtel des ventes de la pile survolée (x20) et son âge, son écart avec le prix habituel des 7 derniers jours, le gain ou la perte d'une vente à l'hôtel (commission déduite) plutôt qu'au marchand, et des icônes quand l'objet est dans votre liste, suivi ou sous alerte. Les options choisissent ce qu'elle montre, avec un aperçu.
 - Les prix viennent avec l'addon (relevés horaires de l'hôtel des ventes) et de vos propres recherches et relevés, le plus récent l'emporte. L'hôtel de votre faction, ou l'hôtel neutre, est choisi pour vous.
 - En option : un relevé complet automatique à chaque ouverture de l'hôtel des ventes, au plus un toutes les 15 minutes, la limite du jeu (Échap > Options > AddOns > Forever Auction).
 
@@ -83,7 +83,7 @@ L'addon n'a pas accès à Internet et n'envoie rien nulle part. Données de prix
 **Planen Sie Ihre Einkäufe in World of Warcraft Forever, direkt im Spiel.** Forever Auction zeigt Auktionshauspreise im Tooltip der Gegenstände und öffnet ein Seitenfenster neben den Fenstern des Spiels: Auktionshaus, Charakter, Berufe, Gruppensuche und Weltkarte. Ein Knopf an der Minikarte öffnet das Auktionshausfenster überall.
 
 ### Preise überall
-- Eine Zeile im Tooltip jedes Gegenstands: der aktuelle Auktionshauspreis, sein Abstand zum üblichen Preis der letzten 7 Tage, ob gerade ein guter Moment zum Kaufen oder Verkaufen ist, und Symbole, wenn der Gegenstand auf Ihrer Liste steht, verfolgt wird oder einen Alarm hat.
+- Eine Zeile im Tooltip jedes Gegenstands: der Auktionshauspreis des Stapels unter der Maus (x20) und sein Alter, sein Abstand zum üblichen Preis der letzten 7 Tage, der Gewinn oder Verlust eines Verkaufs im Auktionshaus (abzüglich Gebühr) statt beim Händler und Symbole, wenn der Gegenstand auf Ihrer Liste steht, verfolgt wird oder einen Alarm hat. In den Optionen wählen Sie, was sie zeigt, mit Vorschau.
 - Die Preise kommen mit dem Addon (aus stündlichen Scans des Auktionshauses) und aus Ihren eigenen Suchen und vollständigen Scans; der neuere zählt. Das Auktionshaus Ihrer Fraktion oder das neutrale wird für Sie gewählt.
 - Optional: ein automatischer vollständiger Scan bei jedem Öffnen des Auktionshauses, höchstens einer alle 15 Minuten, die Grenze des Spiels (Esc > Optionen > AddOns > Forever Auction).
 
@@ -123,7 +123,7 @@ Das Addon hat keinen Internetzugang und sendet nichts. Preisdaten: Blizzard Ente
 **Prepara tus compras en World of Warcraft Forever, ahí donde juegas.** Forever Auction añade los precios de la casa de subastas a la descripción de los objetos y abre un panel junto a las ventanas del juego: la casa de subastas, tu personaje, tus profesiones, el buscador de grupos y el mapa del mundo. Un botón en el minimapa abre el panel de la casa de subastas en cualquier lugar.
 
 ### Precios en todas partes
-- Una línea en la descripción de cada objeto: el precio actual en la casa de subastas, su diferencia con el precio habitual de los últimos 7 días, si es buen momento para comprar o vender, e iconos cuando el objeto está en tu lista, seguido o con una alerta.
+- Una línea en la descripción de cada objeto: el precio en la casa de subastas del montón bajo el ratón (x20) y su antigüedad, su diferencia con el precio habitual de los últimos 7 días, la ganancia o pérdida de venderlo en la casa de subastas (descontada la comisión) en vez de al mercader, e iconos cuando el objeto está en tu lista, seguido o con una alerta. Las opciones eligen lo que muestra, con vista previa.
 - Los precios vienen con el addon (escaneos horarios de la casa de subastas) y de tus propias búsquedas y escaneos completos; el más reciente manda. Se elige por ti la casa de subastas de tu facción o la neutral.
 - Opcional: un escaneo completo automático cada vez que abres la casa de subastas, como mucho uno cada 15 minutos, el límite del juego (Esc > Opciones > AddOns > Forever Auction).
 
@@ -163,7 +163,7 @@ El addon no tiene acceso a internet y no envía nada a ningún sitio. Datos de p
 **Planeje suas compras em World of Warcraft Forever, direto no jogo.** Forever Auction mostra os preços da casa de leilões na descrição dos itens e abre um painel ao lado das janelas do jogo: a casa de leilões, seu personagem, suas profissões, o localizador de grupos e o mapa do mundo. Um botão no minimapa abre o painel da casa de leilões em qualquer lugar.
 
 ### Preços em todo lugar
-- Uma linha na descrição de cada item: o preço atual na casa de leilões, a diferença para o preço habitual dos últimos 7 dias, se é um bom momento para comprar ou vender, e ícones quando o item está na sua lista, seguido ou com um alerta.
+- Uma linha na descrição de cada item: o preço na casa de leilões da pilha sob o mouse (x20) e a idade dele, a diferença para o preço habitual dos últimos 7 dias, o ganho ou a perda de vendê-lo na casa de leilões (descontada a comissão) em vez de ao mercador, e ícones quando o item está na sua lista, seguido ou com um alerta. As opções escolhem o que ela mostra, com prévia.
 - Os preços vêm com o addon (varreduras horárias da casa de leilões) e das suas próprias buscas e varreduras completas; vale a mais recente. A casa de leilões da sua facção, ou a neutra, é escolhida para você.
 - Opcional: uma varredura completa automática toda vez que você abre a casa de leilões, no máximo uma a cada 15 minutos, o limite do jogo (Esc > Opções > AddOns > Forever Auction).
 
@@ -203,7 +203,7 @@ O addon não tem acesso à internet e não envia nada a lugar nenhum. Dados de p
 **Prepara i tuoi acquisti in World of Warcraft Forever, proprio dove giochi.** Forever Auction aggiunge i prezzi della casa d'aste alla descrizione degli oggetti e apre un pannello accanto alle finestre del gioco: la casa d'aste, il tuo personaggio, le tue professioni, la ricerca dei gruppi e la mappa del mondo. Un pulsante sulla minimappa apre il pannello della casa d'aste ovunque.
 
 ### Prezzi ovunque
-- Una riga nella descrizione di ogni oggetto: il prezzo attuale alla casa d'aste, la differenza dal prezzo abituale degli ultimi 7 giorni, se è il momento giusto per comprare o vendere, e icone quando l'oggetto è nella tua lista, seguito o con un avviso.
+- Una riga nella descrizione di ogni oggetto: il prezzo alla casa d'aste della pila sotto il mouse (x20) e la sua età, la differenza dal prezzo abituale degli ultimi 7 giorni, il guadagno o la perdita di venderlo alla casa d'aste (tolta la commissione) invece che al mercante, e icone quando l'oggetto è nella tua lista, seguito o con un avviso. Le opzioni scelgono cosa mostra, con anteprima.
 - I prezzi arrivano con l'addon (scansioni orarie della casa d'aste) e dalle tue ricerche e scansioni complete; vale la più recente. La casa d'aste della tua fazione, o quella neutrale, viene scelta per te.
 - Facoltativo: una scansione completa automatica ogni volta che apri la casa d'aste, al massimo una ogni 15 minuti, il limite del gioco (Esc > Opzioni > AddOns > Forever Auction).
 

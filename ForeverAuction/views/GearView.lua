@@ -771,7 +771,16 @@ local function DrawUpgrades(frame, current)
                         amount = (info and not info.inGame) and (ns.GREY .. ns.Money(option.price) .. "|r")
                             or ns.Money(option.price),
                         tooltip = function(tooltip) UpgradeLines(tooltip, option) end,
-                        onClick = function() frame.OpenChoices(slot) end,
+                        -- À l'hôtel, un clic cherche l'objet (comme la vue Liste ; demandé le
+                        -- 21 décembre 2026) ; ailleurs, il ouvre les choix de l'emplacement, que
+                        -- la case de la poupée ouvre aussi.
+                        onClick = function()
+                            if frame.context.search then
+                                frame.context.search(item)
+                            else
+                                frame.OpenChoices(slot)
+                            end
+                        end,
                     }
                 end
             end

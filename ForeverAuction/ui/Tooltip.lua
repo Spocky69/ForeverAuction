@@ -5,14 +5,6 @@ local T = ns.T
 local format, tonumber = string.format, tonumber
 local LABEL_R, LABEL_G, LABEL_B = 1, 0.82, 0
 
--- Le bon moment, en un mot : « achetez » ou « vendez ».
-local function MomentWord(moment)
-    if moment == "buy" then
-        return T("achetez", "buy", "kaufen", "compra", "compre", "compra")
-    end
-    return T("vendez", "sell", "verkaufen", "vende", "venda", "vendi")
-end
-
 -- Marques de la liste, en icônes : panier et quantité (dans la liste),
 -- étoile (suivi), cloche (alerte, verte une fois atteinte).
 local function Marks(item, info)
@@ -35,38 +27,126 @@ local function Marks(item, info)
     return marks
 end
 
--- Une seule ligne par objet (demandé le 20 décembre 2026) : à gauche le prix
--- HV, ce qui est en vente et les marques de la liste ; à droite le prix,
--- l'écart au prix habituel des 7 jours et le bon moment. Le reste (24 h,
--- hôtel, âge du prix, lignes de la liste) est dans le volet.
-function ns.AddLines(tooltip, item)
+-- Taille de la pile que l'infobulle montre, selon d'où vient l'objet (comme
+-- Auctionator) : sac, banque, courrier, marchand, rachat, banque de guilde ;
+-- 1 ailleurs (lien du chat, liste…).
+local STACKS = {
+    GetBagItem = function(bag, slot)
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        return info and info.stackCount
+    end,
+    GetInventoryItem = function(unit, slot)
+        return GetInventoryItemCount(unit, slot)
+    end,
+    GetInboxItem = function(index, attachment)
+        return (select(4, GetInboxItem(index, attachment or 1)))
+    end,
+    GetMerchantItem = function(index)
+        if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+            local info = C_MerchantFrame.GetItemInfo(index)
+            return info and info.stackCount
+        end
+        return (select(4, GetMerchantItemInfo(index)))
+    end,
+    GetBuybackItem = function(index)
+        return (select(4, GetBuybackItemInfo(index)))
+    end,
+    GetGuildBankItem = function(tab, slot)
+        return (select(2, GetGuildBankItemInfo(tab, slot)))
+    end,
+}
+
+-- Les sacs qui regroupent les piles d'un objet en une icône (EllesmereUI)
+-- montrent leur total sur l'icône (le champ count des boutons d'objet du jeu),
+-- alors que l'infobulle est celle d'une seule pile : le plus grand des deux.
+local OWNER_COUNTED = { GetBagItem = true, GetInventoryItem = true }
+
+local function StackOf(tooltip)
+    local info = tooltip.info or tooltip.processingInfo
+    local getter = type(info) == "table" and info.getterName and STACKS[info.getterName]
+    if not getter then
+        return 1
+    end
+    local ok, count = pcall(getter, unpack(info.getterArgs or {}))
+    count = ok and tonumber(count) or 1
+    if OWNER_COUNTED[info.getterName] and tooltip.GetOwner then
+        local owner = tooltip:GetOwner()
+        local shown = type(owner) == "table" and tonumber(owner.count)
+        if shown and shown > count then
+            count = shown
+        end
+    end
+    return count > 1 and math.floor(count) or 1
+end
+
+-- Gain (vert) ou perte (rouge) à vendre [count] objets à l'hôtel plutôt
+-- qu'au marchand (demandé le 21 décembre 2026) : la vente à l'hôtel,
+-- commission de l'hôtel affiché déduite, moins ce que le marchand donne
+-- ([merchant] l'unité, rien pour un objet qu'il n'achète pas).
+local function SaleResult(price, count, merchant)
+    local net = math.floor(price * count * (1 - ns.AuctionCut()))
+    local result = net - (merchant or 0) * count
+    if result < 0 then
+        return ns.RED .. T("perte", "loss", "Verlust", "pérdida", "perda", "perdita") .. " " .. ns.Money(-result) .. "|r"
+    end
+    return ns.GREEN .. T("gain", "gain", "Gewinn", "ganancia", "ganho", "guadagno") .. " " .. ns.Money(result) .. "|r"
+end
+
+-- La ligne de l'infobulle (demandée sur une seule ligne le 20 décembre
+-- 2026), en deux moitiés, pour l'infobulle et l'aperçu des options :
+--   à gauche « Prix HV », la quantité en vente et [marks] (icônes de la liste) ;
+--   à droite le prix de la pile [count] (« x20 »), l'âge de son relevé,
+--   l'écart au prix habituel des 7 jours et le gain ou la perte d'une vente
+--   à l'hôtel ([merchant] : prix du marchand à l'unité).
+-- Les options (page d'options) cachent la quantité, l'âge, l'écart et le
+-- gain. Le reste (24 h, hôtel, lignes de la liste, bon moment) est dans le
+-- volet ; le joueur ne veut pas du bon moment ici.
+function ns.TooltipLine(info, count, marks, merchant)
+    local label = info and info.quantity and not ns.Option("hideQuantity")
+        and format(T("Prix HV (%s en vente)", "AH price (%s listed)", "AH-Preis (%s im Angebot)",
+            "Precio en subasta (%s en venta)", "Preço no leilão (%s à venda)", "Prezzo all'asta (%s in vendita)"),
+            ns.Count(info.quantity))
+        or T("Prix HV", "AH price", "AH-Preis", "Precio en subasta", "Preço no leilão", "Prezzo all'asta")
+    if marks and #marks > 0 then
+        label = label .. "  " .. table.concat(marks, " ")
+    end
+    if not info then
+        return label, ns.GREY .. T("pas de prix", "no price", "kein Preis", "sin precio", "sem preço", "nessun prezzo") .. "|r"
+    end
+    count = count or 1
+    local value = ns.Money(info.price * count)
+    local grey = count > 1 and format(" x%d", count) or ""
+    if not ns.Option("hideAge") then
+        grey = grey .. " (" .. ns.Age(time() - info.at) .. ")"
+    end
+    if grey ~= "" then
+        value = value .. ns.GREY .. grey .. "|r"
+    end
+    local usual = info.usual
+    if not ns.Option("hideChange") and usual and usual > 0
+        and math.floor((info.price - usual) * 100 / usual + 0.5) ~= 0 then
+        value = value .. "  " .. ns.Change(info.price, usual) .. ns.GREY
+            .. T(" sur 7 j", " vs 7 d", " ggü. 7 T.", " vs 7 d", " vs 7 d", " vs 7 g") .. "|r"
+    end
+    if not ns.Option("hideGain") then
+        value = value .. "  " .. SaleResult(info.price, count, merchant)
+    end
+    return label, value
+end
+ns.TOOLTIP_LABEL_COLOR = { LABEL_R, LABEL_G, LABEL_B }
+
+function ns.AddLines(tooltip, item, count)
+    -- Option : pas de ligne du tout (case « Prix dans l'infobulle » décochée).
+    if ns.Option("hideTooltip") then
+        return
+    end
     local info = ns.PriceOf(item)
     local marks = Marks(item, info)
     if not info and #marks == 0 then
         return
     end
-    local label = info and info.quantity
-        and format(T("Prix HV (%s en vente)", "AH price (%s listed)", "AH-Preis (%s im Angebot)",
-            "Precio en subasta (%s en venta)", "Preço no leilão (%s à venda)", "Prezzo all'asta (%s in vendita)"),
-            ns.Count(info.quantity))
-        or T("Prix HV", "AH price", "AH-Preis", "Precio en subasta", "Preço no leilão", "Prezzo all'asta")
-    if #marks > 0 then
-        label = label .. "  " .. table.concat(marks, " ")
-    end
-    local value
-    if info then
-        value = ns.Money(info.price)
-        local usual = info.usual
-        if usual and usual > 0 and math.floor((info.price - usual) * 100 / usual + 0.5) ~= 0 then
-            value = value .. "  " .. ns.Change(info.price, usual) .. ns.GREY
-                .. T(" sur 7 j", " vs 7 d", " ggü. 7 T.", " vs 7 d", " vs 7 d", " vs 7 g") .. "|r"
-        end
-        if info.moment then
-            value = value .. "  " .. ns.GREEN .. MomentWord(info.moment) .. "|r"
-        end
-    else
-        value = ns.GREY .. T("pas de prix", "no price", "kein Preis", "sin precio", "sem preço", "nessun prezzo") .. "|r"
-    end
+    local merchant = tonumber((select(11, ns.ItemInfo(item))))
+    local label, value = ns.TooltipLine(info, count, marks, merchant)
     tooltip:AddDoubleLine(label, value, LABEL_R, LABEL_G, LABEL_B, 1, 1, 1)
     tooltip:Show()
 end
@@ -92,7 +172,7 @@ local function OnItemTooltip(tooltip, tooltipData)
     end
     local item = ItemIdOf(tooltip, tooltipData)
     if item then
-        ns.AddLines(tooltip, item)
+        ns.AddLines(tooltip, item, StackOf(tooltip))
     end
 end
 
