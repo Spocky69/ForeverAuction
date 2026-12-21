@@ -160,7 +160,8 @@ local function tocFiles(addon)
     for line in io.lines(ADDON_ROOT .. "/" .. addon .. "/" .. addon .. ".toc") do
         line = line:gsub("%s+$", "")
         if line ~= "" and not line:find("^#") then
-            files[#files + 1] = line
+            -- Le toc écrit les chemins à la Windows (data\Rules.lua) : « / » partout (tests sous Linux, GitHub).
+            files[#files + 1] = (line:gsub("\\", "/"))
         end
     end
     return files
