@@ -1,0 +1,88 @@
+# Prix du jour de Forever Auction sur CurseForge.
+#
+# Chaque jour, la dernière version publiée de l'addon (la dernière version
+# GitHub, que release.yml crée après l'envoi sur CurseForge) repart avec des
+# prix frais : « 1.1.0-prix.20261223 ». Le travail en cours sur main n'y est
+# jamais. daily_prices.py vérifie tout avant d'écrire : au moindre doute, rien
+# ne part, GitHub prévient par mail et la version de la veille reste en place.
+#
+# 14 h 52 UTC : le collecteur relève les prix à h+30 et les publie en quelques
+# minutes ; CurseForge a le temps de valider avant la soirée en Europe.
+# GitHub peut démarrer en retard, sans conséquence.
+#
+# Lancé à la main (onglet Actions, « Run workflow ») : essai à blanc, le zip
+# est gardé dans le résultat du run. Cocher « publish » pour l'envoyer.
+#
+# GitHub arrête les tâches planifiées d'un dépôt public sans commit depuis
+# 60 jours (il prévient par mail) : bouton « Enable workflow » de l'onglet
+# Actions.
+#
+# Secret du dépôt : CF_API_KEY (jeton d'API CurseForge).
+name: Daily prices
+
+on:
+  schedule:
+    - cron: "52 14 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Send to CurseForge (unchecked: dry run, zip only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-prices
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test the price script
+        run: |
+          pip install lupa==2.8
+          python -I .github/daily_prices_test.py
+      # Le script de main, sur les fichiers de la version publiée.
+      - name: Latest published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp .github/daily_prices.py "$RUNNER_TEMP/daily_prices.py"
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "Version publiée : $tag"
+          git checkout --quiet "refs/tags/$tag"
+      - name: Fresh prices
+        id: prices
+        run: |
+          date=$(date -u +%Y%m%d)
+          python -I "$RUNNER_TEMP/daily_prices.py" --addons . --source https://storage.googleapis.com/spocky-price-hv/ --date "$date"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+      # Sans jeton GitHub : pas de version GitHub par jour, CurseForge seulement.
+      - name: Package and publish
+        if: github.event_name == 'schedule' || inputs.publish
+        uses: BigWigsMods/packager@v2
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        with:
+          args: '-n "{package-name}-{project-version}-prix.${{ steps.prices.outputs.date }}:{project-version}-prix.${{ steps.prices.outputs.date }}"'
+      - name: Package only
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: BigWigsMods/packager@v2
+        with:
+          args: '-d -n "{package-name}-{project-version}-prix.${{ steps.prices.outputs.date }}:{project-version}-prix.${{ steps.prices.outputs.date }}"'
+      - name: Keep the zip
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: ForeverAuction-prices
+          path: .release/*.zip
+          include-hidden-files: true
