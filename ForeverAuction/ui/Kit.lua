@@ -17,6 +17,9 @@
 --   count, amount         quantité, montant (textes)
 --   actions               { { icon, color, tip, onClick } }, de droite à gauche
 --   onClick, tooltip      clic sur la ligne ; lignes en plus dans l'infobulle
+--   secure, onSecureClick action du jeu d'un bouton sûr posé sur la ligne au
+--                         survol, hors combat (Kit.SecureOver) ; après son clic
+--                         (en combat, la ligne garde son onClick)
 local _, ns = ...
 
 local format = string.format
@@ -33,6 +36,8 @@ local ACTIONS_WIDTH = 2 * (ACTION + 2)
 local AMOUNT_RIGHT = -(ACTIONS_WIDTH + 4)
 -- Un montant avec ses pièces (« 12 po 34 pa 56 pc » en icônes) prend jusqu'à 90 px.
 local COUNT_RIGHT = AMOUNT_RIGHT - 96
+-- Bords droits des colonnes quantité et montant, depuis le bord droit d'une ligne (titres de colonnes).
+Kit.COUNT_RIGHT, Kit.AMOUNT_RIGHT = COUNT_RIGHT, AMOUNT_RIGHT
 
 -- Teintes des icônes (r, g, b).
 Kit.WHITE = { 1, 1, 1 }
@@ -117,6 +122,10 @@ end
 local function RowEnter(row)
     local entry = row.entry
     if not entry then
+        return
+    end
+    -- Une ligne qui ouvre une fenêtre du jeu : le bouton sûr se pose sur elle.
+    if entry.secure and Kit.SecureOver(row, entry.secure, entry.tip, entry.onSecureClick) then
         return
     end
     if entry.item then
@@ -844,6 +853,13 @@ function Kit.Menu(parent, width)
                     onFrameClick()
                 end
             end
+            local onSecureClick = entry.onSecureClick
+            copy.onSecureClick = function()
+                self:Close()
+                if onSecureClick then
+                    onSecureClick()
+                end
+            end
             if entry.actions then
                 copy.actions = {}
                 for j, action in ipairs(entry.actions) do
@@ -952,9 +968,141 @@ function Kit.Prompt(parent, width)
 end
 
 -- ---------------------------------------------------------------------------
+-- Adresse à copier
+--
+-- Un addon ne peut pas ouvrir un navigateur : l'adresse est dans un champ, un
+-- clic la sélectionne, Ctrl+C la copie. Le champ revient toujours à elle.
+-- [onCopied] est appelé juste après la copie.
+function Kit.CopyField(parent, width, onCopied)
+    local field = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    field:SetSize(width, 24)
+    field:SetAutoFocus(false)
+    field:SetTextColor(0.35, 0.78, 1)
+    field.address = ""
+    function field:SetAddress(address)
+        self.address = address
+        self:SetText(address)
+    end
+    field:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and self:GetText() ~= self.address then
+            self:SetText(self.address)
+            self:HighlightText()
+        end
+    end)
+    field:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+    field:SetScript("OnMouseUp", function(self) self:HighlightText() end)
+    field:SetScript("OnKeyDown", function(self, key)
+        if key == "C" and self.address ~= "" and (IsControlKeyDown() or IsMetaKeyDown()) then
+            -- Un instant : le jeu copie d'abord.
+            C_Timer.After(0.1, function()
+                if parent:IsShown() then
+                    onCopied(self)
+                end
+            end)
+        end
+    end)
+    return field
+end
+
+-- ---------------------------------------------------------------------------
+-- Bouton sûr posé sur un bouton de l'addon
+--
+-- Le jeu refuse qu'un addon ouvre un métier lui-même (OpenTradeSkill dans
+-- Forever : « Échec d'une action d'interface ») ; un bouton sûr du jeu
+-- (SecureActionButtonTemplate) le peut, au clic du joueur, comme un sort
+-- d'une barre d'action. Un seul pour tout l'addon, invisible, enfant
+-- d'UIParent et accroché à aucun cadre de l'addon : un cadre auquel un
+-- bouton sûr est accroché devient protégé, et le volet ne pourrait plus
+-- bouger ni se fermer en combat. Au survol d'un bouton de l'addon, hors
+-- combat, il se pose à la même place de l'écran et prend le clic ; il s'en
+-- va quand la souris le quitte, quand le bouton disparaît et à l'entrée en
+-- combat (encore permis à cet instant).
+local secure   -- le bouton sûr, créé au premier survol
+
+local function SecureHide()
+    if not (secure and secure:IsShown()) or InCombat() then
+        return
+    end
+    local target = secure.target
+    secure.target, secure.onDone = nil, nil
+    secure:Hide()
+    secure:ClearAllPoints()
+    if target and target.UnlockHighlight then
+        target:UnlockHighlight()
+    end
+end
+
+local function SecureButton()
+    if secure then
+        return secure
+    end
+    secure = CreateFrame("Button", nil, UIParent, "SecureActionButtonTemplate")
+    secure:SetFrameStrata("TOOLTIP")
+    secure:RegisterForClicks("AnyUp")
+    secure:SetAttribute("useOnKeyDown", false)
+    secure:Hide()
+    secure:SetScript("OnEnter", function(self)
+        if self.target and self.target.LockHighlight then
+            self.target:LockHighlight()
+        end
+        ShowTip(self, self.tip)
+    end)
+    secure:SetScript("OnLeave", function()
+        HideTip()
+        SecureHide()
+    end)
+    -- Après l'action du jeu (son propre OnClick, intact) : ce que le bouton visé fait de plus.
+    secure:SetScript("PostClick", function(self)
+        local done = self.onDone
+        if done then
+            C_Timer.After(0, done)
+        end
+    end)
+    -- Le bouton visé a disparu (menu fermé, volet caché) : il s'en va aussi.
+    secure:SetScript("OnUpdate", function(self)
+        if not (self.target and self.target:IsVisible()) then
+            SecureHide()
+        end
+    end)
+    secure:RegisterEvent("PLAYER_REGEN_DISABLED")
+    secure:SetScript("OnEvent", SecureHide)
+    return secure
+end
+
+-- Pose le bouton sûr sur [target] (un bouton de l'addon), avec l'action du
+-- jeu [action] : { type = "spell", spell } ou { type = "click", clickbutton } ;
+-- [tip] : son infobulle ; [onDone]() après le clic. Faux en combat, ou si la
+-- place de [target] est inconnue : [target] garde alors son propre clic.
+function Kit.SecureOver(target, action, tip, onDone)
+    if InCombat() or type(action) ~= "table" then
+        return false
+    end
+    local rect = Capture(target)
+    if not rect then
+        return false
+    end
+    local button = SecureButton()
+    local scale = Number(Read(button, "GetEffectiveScale")) or 1
+    button:ClearAllPoints()
+    button:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", rect.left * rect.scale / scale,
+        rect.bottom * rect.scale / scale)
+    button:SetSize(rect.width * rect.scale / scale, rect.height * rect.scale / scale)
+    button:SetAttribute("type", action.type)
+    button:SetAttribute("spell", action.spell)
+    button:SetAttribute("clickbutton", action.clickbutton)
+    button.target, button.tip, button.onDone = target, tip, onDone
+    button:Show()
+    return true
+end
+
+-- Le bouton sûr, s'il a été créé (tests).
+Kit.Secure = function() return secure end
+
+-- ---------------------------------------------------------------------------
 -- Onglets en icônes : l'onglet choisi montre aussi son nom.
 
--- [tabs] = { { name, icon, title } } ; [onSelect](name) au clic.
+-- [tabs] = { { name, icon, title, tip } } ; [onSelect](name) au clic. L'infobulle
+-- dit tip() s'il est donné, sinon title().
 function Kit.Tabs(parent, tabs, onSelect, x, y)
     local bar = { buttons = {} }
     local previous
@@ -979,7 +1127,7 @@ function Kit.Tabs(parent, tabs, onSelect, x, y)
         end
         button.tab = tab
         button:SetScript("OnClick", function() onSelect(tab.name) end)
-        button:SetScript("OnEnter", function(self) ShowTip(self, self.tab.title()) end)
+        button:SetScript("OnEnter", function(self) ShowTip(self, (self.tab.tip or self.tab.title)()) end)
         button:SetScript("OnLeave", HideTip)
         bar.buttons[tab.name] = button
         bar[#bar + 1] = button

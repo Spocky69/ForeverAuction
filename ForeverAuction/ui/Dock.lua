@@ -21,7 +21,9 @@
 -- Une fenêtre d'accueil (hosts/*.lua) crée son volet avec ns.Dock.Create et
 -- l'attache quand la fenêtre s'ouvre. Une vue (views/*.lua) est une table de
 -- ns.Views : { icon, Title(), events, Rows(context), Empty(context),
--- Footer(context) }. Rows renvoie des lignes au format de Kit. Une vue qui a
+-- Footer(context) }. Footer renvoie le total, les actions et, à leur gauche,
+-- ce qu'elles font : des textes du plus long au plus court, le premier qui
+-- tient est affiché. Rows renvoie des lignes au format de Kit. Une vue qui a
 -- sa propre mise en page (la poupée de l'équipement) donne Build(parent,
 -- context), appelé une fois, et Draw(frame, context) à la place de Rows.
 local _, ns = ...
@@ -236,6 +238,8 @@ function Dock:Build(frame)
         button:Hide()
         self.footerActions[i] = button
     end
+    self.note = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    self.note:SetJustifyH("RIGHT")
     self.panel = panel
 
     if self.spec.free then
@@ -607,6 +611,32 @@ local function SetActions(buttons, actions)
     end
 end
 
+-- À gauche des [count] actions du pied, le premier des textes [notes] qui
+-- tient entre l'état et elles ; aucun si le volet est trop étroit. Sur deux
+-- lignes, il reste sous le total.
+function Dock:SetNote(notes, count)
+    local note = self.note
+    note:SetText("")
+    if not notes or count == 0 then
+        return
+    end
+    local width = self.panel:GetWidth()
+    if type(width) ~= "number" or width <= 0 then
+        width = self:Size()
+    end
+    local right = 26 + (count - 1) * 24 + 18 + 8
+    local room = width - right - 14 - (self.status:GetStringWidth() or 0) - 12
+    for _, text in ipairs(notes) do
+        note:SetText(text)
+        if (note:GetStringWidth() or 0) <= room then
+            note:ClearAllPoints()
+            note:SetPoint("BOTTOMRIGHT", self.panel, "BOTTOMRIGHT", -right, text:find("\n", 1, true) and 6 or 14)
+            return
+        end
+    end
+    note:SetText("")
+end
+
 -- Hôtel utilisé et âge de ses prix les plus récents.
 local function StatusText()
     local house = ns.ActiveHouse and ns.ActiveHouse()
@@ -663,9 +693,9 @@ function Dock:Draw()
         self.list:Set(entries, VisibleRows(self.panel, footer))
         self.empty:SetText(#entries == 0 and view.Empty and view.Empty(self.context) or "")
     end
-    local total, actions = nil, {}
+    local total, actions, notes = nil, {}, nil
     if view.Footer then
-        total, actions = view.Footer(self.context)
+        total, actions, notes = view.Footer(self.context)
     end
     self.total:SetText(total or "")
     local all = {}
@@ -681,6 +711,7 @@ function Dock:Draw()
     self.extra.text:SetText(extra and extra.text or "")
     self.extra.tip = extra and extra.tip
     self.status:SetText(StatusText())
+    self:SetNote(notes, math.min(#all, #self.footerActions))
 end
 
 -- Redessine les volets ouverts dont la vue écoute [event].

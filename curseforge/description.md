@@ -16,8 +16,8 @@
 - Profiles: Equipped, Best, Best value, your own saved profiles, and a gold budget.
 
 ### Professions
-- Leveling: the cheapest recipe per skill point. Profit: what a craft earns, auction cut deducted. Sale: what the crafted item brings.
-- Your recipes are noted each time you open a profession, so the view works at the auction house too.
+- Four ways to rank your recipes: cost per skill point, cost once the crafted item is resold, profit when buying the reagents, and profit with the reagents you already have. The auction cut is always deducted.
+- Your recipes are noted each time you open a profession, so the view works at the auction house too. A button opens the professions you have not opened yet.
 - Switch professions from the panel's menu: the game's profession window follows (out of combat).
 
 ### Dungeons and raids
@@ -27,8 +27,11 @@
 - Good moments to buy what is on your list and to sell what is in your bags.
 - When you post an item, its price, what you get after the cut, and its usual price.
 
+### Optional: the Forever Auction app
+The free **Forever Auction** app for Android (version 1.5.0 or later) plans the same lists on your phone. It sends them to the game with a short code typed in the import window, or as text to copy or email; and it reads a QR code shown by the addon (List view, phone icon) to add your character and their list. The addon works fully without it. [Forever Auction on Google Play](https://play.google.com/store/apps/details?id=com.spocky69.foreverauction)
+
 ### Commands
-`/fah` status and help · `/fah options` options · `/fah metiers` professions panel · `/fah scan` full scan (auction house open) · `/fah ah` auction houses.
+`/fah` status and help · `/fah import` import a list from the app · `/fah app` send this character and their list to the app (QR code) · `/fah options` options · `/fah metiers` professions panel · `/fah scan` full scan (auction house open) · `/fah ah` auction houses.
 
 ### Languages
 English, French, German, Spanish, Portuguese and Italian, following the game's language; other languages show English.
@@ -56,8 +59,8 @@ The addon has no internet access and sends nothing anywhere. Price data: Blizzar
 - Profils : Porté, Au mieux, Rentable, vos profils enregistrés, et un budget en or.
 
 ### Métiers
-- Progression : la recette la moins chère par point de compétence. Rentabilité : ce que rapporte une fabrication, commission déduite. Vente : ce que rapporte l'objet fabriqué.
-- Vos recettes sont notées à chaque ouverture d'un métier : la vue sert aussi à l'hôtel des ventes.
+- Quatre façons de classer vos recettes : le coût par point de compétence, le coût une fois l'objet revendu, le bénéfice en achetant les composants et le bénéfice avec les composants que vous avez déjà. La commission de l'hôtel des ventes est toujours déduite.
+- Vos recettes sont notées à chaque ouverture d'un métier : la vue sert aussi à l'hôtel des ventes. Un bouton ouvre les métiers que vous n'avez pas encore ouverts.
 - Changez de métier depuis le menu du volet : la fenêtre des métiers du jeu suit (hors combat).
 
 ### Donjons et raids
@@ -67,8 +70,11 @@ The addon has no internet access and sends nothing anywhere. Price data: Blizzar
 - Les bons moments pour acheter ce qui est dans votre liste et vendre ce qui est dans vos sacs.
 - Quand vous mettez un objet en vente : son prix, ce que vous recevez après la commission, son prix habituel.
 
+### En plus : l'application Forever Auction
+L'application gratuite **Forever Auction** pour Android (version 1.5.0 ou plus récente) prépare les mêmes listes sur votre téléphone. Elle les envoie au jeu avec un code court, tapé dans la fenêtre d'import, ou en texte à copier ou à s'envoyer par mail ; et elle lit un QR code affiché par l'addon (vue Liste, icône du téléphone) pour ajouter votre personnage et sa liste. L'addon marche entièrement sans elle. [Forever Auction sur Google Play](https://play.google.com/store/apps/details?id=com.spocky69.foreverauction)
+
 ### Commandes
-`/fah` état et aide · `/fah options` options · `/fah metiers` volet des métiers · `/fah releve` relevé complet (hôtel des ventes ouvert) · `/fah hv` hôtels des ventes.
+`/fah` état et aide · `/fah import` importer une liste de l'app · `/fah app` envoyer ce personnage et sa liste à l'app (QR code) · `/fah options` options · `/fah metiers` volet des métiers · `/fah releve` relevé complet (hôtel des ventes ouvert) · `/fah hv` hôtels des ventes.
 
 ### Langues
 Français, anglais, allemand, espagnol, portugais et italien, selon la langue du jeu ; les autres langues affichent l'anglais.
@@ -96,8 +102,8 @@ L'addon n'a pas accès à Internet et n'envoie rien nulle part. Données de prix
 - Profile: Angelegt, Bestmöglich, Preiswert, Ihre gespeicherten Profile und ein Goldbudget.
 
 ### Berufe
-- Aufstieg: das günstigste Rezept pro Fertigkeitspunkt. Gewinn: was eine Herstellung einbringt, abzüglich der Auktionshausgebühr. Verkauf: was der hergestellte Gegenstand einbringt.
-- Ihre Rezepte werden bei jedem Öffnen eines Berufs notiert; die Ansicht funktioniert so auch im Auktionshaus.
+- Vier Arten, Ihre Rezepte zu ordnen: Kosten pro Fertigkeitspunkt, Kosten nach dem Weiterverkauf des Gegenstands, Gewinn beim Kauf der Materialien und Gewinn mit den Materialien, die Sie schon haben. Die Auktionshausgebühr ist immer abgezogen.
+- Ihre Rezepte werden bei jedem Öffnen eines Berufs notiert; die Ansicht funktioniert so auch im Auktionshaus. Ein Knopf öffnet die Berufe, die Sie noch nicht geöffnet haben.
 - Wechseln Sie den Beruf im Menü des Seitenfensters: das Berufsfenster des Spiels folgt (außerhalb des Kampfes).
 
 ### Dungeons und Schlachtzüge
@@ -107,8 +113,11 @@ L'addon n'a pas accès à Internet et n'envoie rien nulle part. Données de prix
 - Gute Momente, um zu kaufen, was auf Ihrer Liste steht, und zu verkaufen, was in Ihren Taschen ist.
 - Beim Einstellen eines Gegenstands: sein Preis, was Ihnen nach der Gebühr bleibt, und sein üblicher Preis.
 
+### Zusätzlich: die App Forever Auction
+Die kostenlose App **Forever Auction** für Android (Version 1.5.0 oder neuer) plant dieselben Listen auf Ihrem Telefon. Sie sendet sie mit einem kurzen Code ans Spiel, den Sie im Importfenster eingeben, oder als Text zum Kopieren oder per E-Mail; und sie liest einen QR-Code, den das Addon anzeigt (Ansicht Liste, Telefonsymbol), um Ihren Charakter und seine Liste zu übernehmen. Das Addon funktioniert auch ganz ohne sie. [Forever Auction bei Google Play](https://play.google.com/store/apps/details?id=com.spocky69.foreverauction)
+
 ### Befehle
-`/fah` Status und Hilfe · `/fah optionen` Optionen · `/fah berufe` Berufsfenster · `/fah scan` vollständiger Scan (Auktionshaus geöffnet) · `/fah ah` Auktionshäuser.
+`/fah` Status und Hilfe · `/fah import` Liste der App importieren · `/fah app` diesen Charakter und seine Liste an die App senden (QR-Code) · `/fah optionen` Optionen · `/fah berufe` Berufsfenster · `/fah scan` vollständiger Scan (Auktionshaus geöffnet) · `/fah ah` Auktionshäuser.
 
 ### Sprachen
 Deutsch, Englisch, Französisch, Spanisch, Portugiesisch und Italienisch, je nach Sprache des Spiels; andere Sprachen zeigen Englisch.
@@ -136,8 +145,8 @@ Das Addon hat keinen Internetzugang und sendet nichts. Preisdaten: Blizzard Ente
 - Perfiles: Equipado, Lo mejor, Rentable, tus perfiles guardados y un presupuesto en oro.
 
 ### Profesiones
-- Progresión: la receta más barata por punto de habilidad. Rentabilidad: lo que deja una fabricación, descontada la comisión. Venta: lo que aporta el objeto fabricado.
-- Tus recetas se anotan cada vez que abres una profesión, así la vista sirve también en la casa de subastas.
+- Cuatro formas de ordenar tus recetas: el coste por punto de habilidad, el coste una vez revendido el objeto, el beneficio comprando los componentes y el beneficio con los componentes que ya tienes. La comisión de la casa de subastas siempre se descuenta.
+- Tus recetas se anotan cada vez que abres una profesión, así la vista sirve también en la casa de subastas. Un botón abre las profesiones que aún no has abierto.
 - Cambia de profesión desde el menú del panel: la ventana de profesiones del juego la sigue (fuera de combate).
 
 ### Mazmorras y bandas
@@ -147,8 +156,11 @@ Das Addon hat keinen Internetzugang und sendet nichts. Preisdaten: Blizzard Ente
 - Los buenos momentos para comprar lo que está en tu lista y vender lo que está en tus bolsas.
 - Al poner un objeto a la venta: su precio, lo que recibes tras la comisión y su precio habitual.
 
+### Además: la aplicación Forever Auction
+La aplicación gratuita **Forever Auction** para Android (versión 1.5.0 o posterior) prepara las mismas listas en tu teléfono. Las envía al juego con un código corto que escribes en la ventana de importación, o como texto para copiar o enviarte por correo; y lee un código QR que muestra el addon (vista Lista, icono del teléfono) para añadir tu personaje y su lista. El addon funciona por completo sin ella. [Forever Auction en Google Play](https://play.google.com/store/apps/details?id=com.spocky69.foreverauction)
+
 ### Comandos
-`/fah` estado y ayuda · `/fah opciones` opciones · `/fah profesiones` panel de profesiones · `/fah scan` escaneo completo (casa de subastas abierta) · `/fah ah` casas de subastas.
+`/fah` estado y ayuda · `/fah import` importar una lista de la app · `/fah app` enviar este personaje y su lista a la app (código QR) · `/fah opciones` opciones · `/fah profesiones` panel de profesiones · `/fah scan` escaneo completo (casa de subastas abierta) · `/fah ah` casas de subastas.
 
 ### Idiomas
 Español, inglés, francés, alemán, portugués e italiano, según el idioma del juego; los demás idiomas muestran el inglés.
@@ -176,8 +188,8 @@ El addon no tiene acceso a internet y no envía nada a ningún sitio. Datos de p
 - Perfis: Equipado, Melhor, Custo-benefício, seus perfis salvos e um orçamento em ouro.
 
 ### Profissões
-- Progressão: a receita mais barata por ponto de perícia. Rentabilidade: o que uma criação rende, descontada a comissão. Venda: o que o item criado rende.
-- Suas receitas são anotadas cada vez que você abre uma profissão, então a visão funciona também na casa de leilões.
+- Quatro formas de ordenar suas receitas: o custo por ponto de perícia, o custo depois de revender o item, o lucro comprando os componentes e o lucro com os componentes que você já tem. A comissão da casa de leilões é sempre descontada.
+- Suas receitas são anotadas cada vez que você abre uma profissão, então a visão funciona também na casa de leilões. Um botão abre as profissões que você ainda não abriu.
 - Troque de profissão pelo menu do painel: a janela de profissões do jogo acompanha (fora de combate).
 
 ### Masmorras e raides
@@ -187,8 +199,11 @@ El addon no tiene acceso a internet y no envía nada a ningún sitio. Datos de p
 - Os bons momentos para comprar o que está na sua lista e vender o que está nas suas bolsas.
 - Ao colocar um item à venda: seu preço, o que você recebe após a comissão e seu preço habitual.
 
+### Além disso: o aplicativo Forever Auction
+O aplicativo gratuito **Forever Auction** para Android (versão 1.5.0 ou posterior) prepara as mesmas listas no seu celular. Ele as envia para o jogo com um código curto digitado na janela de importação, ou como texto para copiar ou mandar por e-mail; e lê um QR code mostrado pelo addon (visão Lista, ícone do celular) para adicionar seu personagem e a lista dele. O addon funciona totalmente sem ele. [Forever Auction no Google Play](https://play.google.com/store/apps/details?id=com.spocky69.foreverauction)
+
 ### Comandos
-`/fah` estado e ajuda · `/fah opcoes` opções · `/fah profissoes` painel de profissões · `/fah scan` varredura completa (casa de leilões aberta) · `/fah ah` casas de leilões.
+`/fah` estado e ajuda · `/fah import` importar uma lista do app · `/fah app` enviar este personagem e a lista dele para o app (QR code) · `/fah opcoes` opções · `/fah profissoes` painel de profissões · `/fah scan` varredura completa (casa de leilões aberta) · `/fah ah` casas de leilões.
 
 ### Idiomas
 Português, inglês, francês, alemão, espanhol e italiano, conforme o idioma do jogo; os outros idiomas mostram o inglês.
@@ -216,8 +231,8 @@ O addon não tem acesso à internet e não envia nada a lugar nenhum. Dados de p
 - Profili: Equipaggiato, Il meglio, Conveniente, i tuoi profili salvati e un budget in oro.
 
 ### Professioni
-- Progressione: la ricetta meno cara per punto di abilità. Redditività: quanto rende una creazione, tolta la commissione. Vendita: quanto rende l'oggetto creato.
-- Le tue ricette vengono annotate ogni volta che apri una professione, così la vista funziona anche alla casa d'aste.
+- Quattro modi di ordinare le tue ricette: il costo per punto di abilità, il costo una volta rivenduto l'oggetto, il guadagno comprando i componenti e il guadagno con i componenti che hai già. La commissione della casa d'aste è sempre tolta.
+- Le tue ricette vengono annotate ogni volta che apri una professione, così la vista funziona anche alla casa d'aste. Un pulsante apre le professioni che non hai ancora aperto.
 - Cambia professione dal menu del pannello: la finestra delle professioni del gioco segue (fuori combattimento).
 
 ### Spedizioni e incursioni
@@ -227,8 +242,11 @@ O addon não tem acesso à internet e não envia nada a lugar nenhum. Dados de p
 - I momenti giusti per comprare ciò che è nella tua lista e vendere ciò che è nelle tue borse.
 - Quando metti in vendita un oggetto: il suo prezzo, quanto ricevi dopo la commissione e il suo prezzo abituale.
 
+### In più: l'app Forever Auction
+L'app gratuita **Forever Auction** per Android (versione 1.5.0 o successiva) prepara le stesse liste sul tuo telefono. Le invia al gioco con un codice breve da scrivere nella finestra di importazione, o come testo da copiare o inviarti per e-mail; e legge un codice QR mostrato dall'addon (vista Lista, icona del telefono) per aggiungere il tuo personaggio e la sua lista. L'addon funziona del tutto anche senza. [Forever Auction su Google Play](https://play.google.com/store/apps/details?id=com.spocky69.foreverauction)
+
 ### Comandi
-`/fah` stato e aiuto · `/fah opzioni` opzioni · `/fah professioni` pannello delle professioni · `/fah scan` scansione completa (casa d'aste aperta) · `/fah ah` case d'aste.
+`/fah` stato e aiuto · `/fah import` importa una lista dall'app · `/fah app` invia questo personaggio e la sua lista all'app (codice QR) · `/fah opzioni` opzioni · `/fah professioni` pannello delle professioni · `/fah scan` scansione completa (casa d'aste aperta) · `/fah ah` case d'aste.
 
 ### Lingue
 Italiano, inglese, francese, tedesco, spagnolo e portoghese, secondo la lingua del gioco; le altre lingue mostrano l'inglese.

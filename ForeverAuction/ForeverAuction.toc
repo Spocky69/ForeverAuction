@@ -8,7 +8,7 @@
 ## Notes-ptBR: Preços da casa de leilões na descrição dos itens, uma lista de compras, o melhor equipamento à venda, profissões e preparação de masmorras e raides.
 ## Notes-itIT: Prezzi della casa d'aste nella descrizione degli oggetti, una lista della spesa, il miglior equipaggiamento in vendita, professioni e preparazione di spedizioni e incursioni.
 ## Author: Spocky
-## Version: 1.1.0
+## Version: 1.2.0
 ## X-Curse-Project-ID: 1888823
 ## IconTexture: Interface\AddOns\ForeverAuction\Icon
 ## Category-enUS: Auctions
@@ -31,6 +31,7 @@ data\PrepData.lua
 
 # Modèles : sans fenêtre, testés hors du jeu.
 model\Prices.lua
+model\Live.lua
 model\Scan.lua
 model\Inventory.lua
 model\Transfer.lua
@@ -43,12 +44,15 @@ model\GearPlan.lua
 model\Outfit.lua
 model\Prep.lua
 model\Spec.lua
+model\QR.lua
+model\AppLink.lua
 
-# Interface partagée : icônes, lignes et onglets, infobulle, import, volet.
+# Interface partagée : icônes, lignes et onglets, infobulle, import, QR pour l'app, volet.
 ui\Icons.lua
 ui\Kit.lua
 ui\Tooltip.lua
 ui\Import.lua
+ui\AppLink.lua
 ui\Dock.lua
 ui\Options.lua
 

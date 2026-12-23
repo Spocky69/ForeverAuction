@@ -1,5 +1,15 @@
 # Forever Auction
 
+## 1.2.0 (23 December 2026)
+
+Restart the game after updating: a /reload is not enough for this version (it adds files).
+
+- Link with the Forever Auction app for Android (version 1.5.0 or later), both ways. The addon still works fully without it.
+- From the app to the game: `/fah import` (or the import icon of the List view) guides you in three steps. Type the app's code in the game, copy the address it gives into your browser, then come back and paste. The app's shopping list, followed items and alerts join the addon's list. Replace redoes the whole list of the characters received; Merge keeps everything and updates it.
+- From the game to the app: the phone icon of the List view (or `/fah app`) shows a QR code of your character and their shopping list. The app reads it with the phone's camera: it adds the character if needed, then replaces or completes their list. The code stays on your screen: nothing goes over the network.
+- Professions: four named modes. Cost per point (reagents divided by the chance of a skill point), Cost with resale (reagents minus the auction house sale of one craft, cut deducted), Profit when buying the reagents, and Profit with the reagents you already have. Each column has a title.
+- Professions: a profession you have never opened gets an "Open" button, away from the professions window too (auction house, minimap). The game only gives a profession's recipes while its window is open.
+
 ## 1.1.0 (21 December 2026)
 
 Restart the game after updating: a /reload is not enough for this version (it adds a file).

@@ -79,7 +79,9 @@ function ns.ParseTransfer(text)
     if not region then
         return nil, MESSAGES.damaged()
     end
-    local plan = { region = region, house = tonumber(house), groups = {}, followed = {}, alerts = {},
+    -- characters : prénoms reçus, dans l'ordre ; un prénom sans objets est un
+    -- personnage dont l'app a tout acheté.
+    local plan = { region = region, house = tonumber(house), characters = {}, groups = {}, followed = {}, alerts = {},
         lines = 0, followedCount = 0, alertCount = 0 }
     local characters, pending = {}, {}
 
@@ -105,6 +107,7 @@ function ns.ParseTransfer(text)
                 return nil, MESSAGES.damaged()
             end
             characters[tonumber(n)] = name
+            plan.characters[#plan.characters + 1] = name
         elseif kind == "l" then
             local n, goal, list = section:match("^l(%d+)%.(%w[%w%*]*)=(.+)$")
             local items = list and Items(list)
@@ -173,21 +176,14 @@ end
 
 -- Résumé d'un plan, en une ligne.
 function ns.PlanSummary(plan)
-    local names = {}
-    for _, group in ipairs(plan.groups) do
-        if group.character and not names[group.character] then
-            names[group.character] = true
-            names[#names + 1] = group.character
-        end
-    end
     local text = format(T("Lignes à acheter : %d · Suivis : %d · Alertes : %d",
         "Lines to buy: %d · Followed: %d · Alerts: %d",
         "Zu kaufende Zeilen: %d · Verfolgt: %d · Alarme: %d",
         "Líneas por comprar: %d · Seguidos: %d · Alertas: %d",
         "Linhas a comprar: %d · Seguidos: %d · Alertas: %d",
         "Righe da comprare: %d · Seguiti: %d · Avvisi: %d"), plan.lines, plan.followedCount, plan.alertCount)
-    if #names > 0 then
-        text = text .. " (" .. table.concat(names, ", ") .. ")"
+    if #plan.characters > 0 then
+        text = text .. " (" .. table.concat(plan.characters, ", ") .. ")"
     end
     return text
 end

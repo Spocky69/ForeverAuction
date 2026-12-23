@@ -67,25 +67,113 @@ end)
 -- ---------------------------------------------------------------------------
 -- Fenêtre d'import
 
-test("/fah import ouvre la fenêtre, qui guide puis résume le texte collé", function()
+test("/fah import guide en trois étapes : le code, l'adresse qui le contient, puis le texte", function()
     local game = StartInEurope()
     game:slash("import")
-    expectEqual(ForeverAuction.importFrame.shown, true)
-    expectContains(ForeverAuction.importStatus:GetText(), "Collez ici le texte copié dans l'app")
-    expectEqual(ForeverAuction.importButtons.replace.enabled, false)
-    local status = game:paste("  " .. EXAMPLE .. "\n")
-    expectEqual(status, "Lignes à acheter : 6 · Suivis : 2 · Alertes : 2 (Halariel, Brumelin)")
-    expectEqual(ForeverAuction.importButtons.replace.enabled, true)
+    local FA = ForeverAuction
+    expectEqual(FA.importFrame.shown, true)
+    expectEqual(game.focus, FA.importCode, "le curseur attend le code")
+    expectEqual(FA.importStep, 1)
+    expectEqual(FA.importAddress:GetText(), "", "pas d'adresse sans code")
+
+    game:type(FA.importCode, "h2z-4da")
+    expectEqual(FA.importAddress:GetText(), "foreverauction.web.app/addon#H2Z4DA")
+    expectEqual(game.focus, FA.importAddress, "l'adresse est prête à copier")
+    expectEqual(FA.importStep, 2)
+
+    expectEqual(game:copy(), "foreverauction.web.app/addon#H2Z4DA")
+    expectContains(FA.importStatus:GetText(), "Adresse copiée")
+    expectEqual(game.focus, FA.importBox, "le curseur attend le texte")
+    expectEqual(FA.importStep, 3)
+    expectEqual(FA.importButtons.replace.enabled, false)
+
+    expectEqual(game:paste("  " .. EXAMPLE .. "\n"), "Lignes à acheter : 6 · Suivis : 2 · Alertes : 2 (Halariel, Brumelin)")
+    expectEqual(FA.importButtons.replace.enabled, true)
 end)
 
-test("la fenêtre d'import montre l'adresse de la page des codes, qui revient si on la modifie", function()
+test("un code incomplet ou impossible ne donne pas d'adresse, et un signe exclu est expliqué", function()
     local game = StartInEurope()
     game:slash("import")
-    local address = ForeverAuction.importAddress
-    expectEqual(address:GetText(), "foreverauction.web.app/addon")
-    address:SetText("autre chose")
-    address.scripts.OnTextChanged(address, true)
-    expectEqual(address:GetText(), "foreverauction.web.app/addon")
+    local FA = ForeverAuction
+    game:type(FA.importCode, "H2Z")
+    expectEqual(FA.importAddress:GetText(), "")
+    expectContains(FA.importStatus:GetText(), "Collez-le directement en 3", "pas d'erreur pendant la frappe")
+    for _, wrong in ipairs({ "H2Z40A", "H2Z4L", "H2Z4DAB" }) do
+        game:type(FA.importCode, wrong)
+        expectEqual(FA.importAddress:GetText(), "", wrong)
+        expectContains(FA.importStatus:GetText(), "Un code a 6 signes", wrong)
+        expectEqual(FA.importStep, 1, wrong)
+    end
+    game:type(FA.importCode, "H2Z4DA")
+    game:type(FA.importCode, "H2Z4D")
+    expectEqual(FA.importAddress:GetText(), "", "code effacé : adresse aussi")
+    FA.importAddress:SetFocus()
+    expectEqual(game.focus, FA.importCode, "sans code, le curseur revient au code")
+end)
+
+test("à droite de l'adresse, le repère passe de Ctrl+C à Copiée, et revient si on recommence", function()
+    local game = StartInEurope()
+    game:slash("import")
+    local FA = ForeverAuction
+    expectEqual(FA.importMark:GetText(), "", "rien à copier sans code")
+    game:type(FA.importCode, "H2Z4DA")
+    expectEqual(FA.importMark:GetText(), "Ctrl+C")
+    game:copy()
+    expectContains(FA.importMark:GetText(), "Copiée")
+    expectEqual(FA.importStep, 3)
+    FA.importAddress:SetFocus()
+    expectEqual(FA.importMark:GetText(), "Ctrl+C", "de retour à l'étape 2")
+    game:copy()
+    game:type(FA.importCode, "H2Z4DB")
+    expectEqual(FA.importMark:GetText(), "Ctrl+C", "nouvelle adresse, pas encore copiée")
+    game:copy()
+    game:type(FA.importCode, "H2Z4D")
+    expectEqual(FA.importMark:GetText(), "", "code effacé")
+end)
+
+test("l'adresse à copier revient si on la modifie", function()
+    local game = StartInEurope()
+    game:slash("import")
+    game:type(ForeverAuction.importCode, "H2Z4DA")
+    game:type(ForeverAuction.importAddress, "autre chose")
+    expectEqual(ForeverAuction.importAddress:GetText(), "foreverauction.web.app/addon#H2Z4DA")
+end)
+
+test("le texte de l'app collé dans le champ du code est lu quand même", function()
+    local game = StartInEurope()
+    game:slash("import")
+    local FA = ForeverAuction
+    game:type(FA.importCode, EXAMPLE)
+    expectEqual(FA.importCode:GetText(), "")
+    expectEqual(FA.importBox:GetText(), EXAMPLE)
+    expectContains(FA.importStatus:GetText(), "Lignes à acheter : 6")
+    expectEqual(FA.importStep, 3)
+    expectEqual(FA.importButtons.replace.enabled, true)
+end)
+
+test("la fenêtre d'import rouverte repart du code, tout est vide", function()
+    local game = StartInEurope()
+    game:slash("import")
+    local FA = ForeverAuction
+    game:type(FA.importCode, "H2Z4DA")
+    game:paste(EXAMPLE)
+    game:slash("import")
+    expectEqual(FA.importCode:GetText() .. FA.importAddress:GetText() .. FA.importBox:GetText(), "")
+    expectEqual(FA.importStep, 1)
+    expectEqual(game.focus, FA.importCode)
+    expectEqual(FA.importButtons.replace.enabled, false)
+end)
+
+test("la fenêtre d'import dit où trouver l'app, sans changer d'étape", function()
+    local game = StartInEurope()
+    game:slash("import")
+    local app = ForeverAuction.importAppAddress
+    app:SetFocus()
+    expectEqual(game:copy(), "foreverauction.web.app")
+    expectContains(ForeverAuction.importStatus:GetText(), "Adresse copiée")
+    expectEqual(game.focus, app)
+    game:type(app, "autre")
+    expectEqual(app:GetText(), "foreverauction.web.app")
 end)
 
 test("Remplacer range la liste, le dit et ferme la fenêtre", function()
@@ -115,6 +203,51 @@ test("Remplacer efface l'ancienne liste ; Fusionner la garde et met à jour les 
     Import(game, update, "replace")
     expectEqual(#ForeverAuctionDB.list.groups, 1)
     expectEqual(ForeverAuctionDB.list.followed[765], nil)
+end)
+
+-- La liste du jeu, revenue de l'app où 19019 a été retiré et 118 acheté : même
+-- texte que test/addon_transfer_test.dart dans l'app.
+local RETURNED = "p1=Halariel;l1.g=1zx*k;l1.c1w6*6=l9*6,1w1*6"
+
+local function FillGameList()
+    local List = ForeverAuction.List
+    List.Add({ goal = "g", items = { { item = 19019, quantity = 1 }, { item = 2589, quantity = 20 } } })
+    List.Add({ goal = "c", crafted = 2454, crafts = 6, items = { { item = 765, quantity = 6 }, { item = 2449, quantity = 6 } } })
+    List.Add({ goal = "d", items = { { item = 118, quantity = 5 } } })
+    List.Add({ character = "Brumelin", goal = "g", items = { { item = 2589, quantity = 2 } } })
+end
+
+test("aller-retour par l'app : Remplacer retire du jeu ce que l'app a retiré ou acheté, pas les autres personnages", function()
+    local game = StartInEurope()
+    FillGameList()
+    Import(game, WithCheck("FA1/eu/111/" .. RETURNED), "replace")
+    local groups = ForeverAuctionDB.list.groups
+    expectEqual(#groups, 3)
+    expectEqual(groups[1].character, "Brumelin")
+    expectEqual(groups[1].origin, "game")
+    expectEqual(groups[2].goal, "g")
+    expectEqual(#groups[2].items, 1, "19019 retiré")
+    expectEqual(groups[2].items[1].item, 2589)
+    expectEqual(groups[3].crafted, 2454)
+    expectEqual(groups[3].crafts, 6)
+end)
+
+test("aller-retour par l'app : Fusionner garde toute la liste du jeu", function()
+    local game = StartInEurope()
+    FillGameList()
+    Import(game, WithCheck("FA1/eu/111/" .. RETURNED), "merge")
+    local groups = ForeverAuctionDB.list.groups
+    expectEqual(#groups, 4)
+    expectEqual(#groups[1].items, 2)
+end)
+
+test("un personnage reçu sans objets (tout acheté dans l'app) : Remplacer vide sa liste", function()
+    local game = StartInEurope()
+    FillGameList()
+    local status = Import(game, WithCheck("FA1/eu/111/p1=Halariel"), "replace")
+    expectEqual(status, "Lignes à acheter : 0 · Suivis : 0 · Alertes : 0 (Halariel)")
+    expectEqual(#ForeverAuctionDB.list.groups, 1)
+    expectEqual(ForeverAuctionDB.list.groups[1].character, "Brumelin")
 end)
 
 test("Remplacer garde les étoiles mises en jeu", function()

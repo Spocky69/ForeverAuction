@@ -187,7 +187,26 @@ function newFrame(game)
     function frame:UnregisterEvent(event) self.events[event] = nil end
     function frame:SetScript(name, handler) self.scripts[name] = handler end
     function frame:SetText(text) self.text = text end
+    -- Champ de saisie : le curseur, et ce qui arrive quand il entre.
+    function frame:SetFocus()
+        if game.focus ~= self then
+            game.focus = self
+            if self.scripts.OnEditFocusGained then
+                self.scripts.OnEditFocusGained(self)
+            end
+        end
+    end
     function frame:GetText() return self.text or "" end
+    -- À peu près la petite police du jeu : 5 par signe de la ligne la plus longue.
+    function frame:GetStringWidth()
+        local widest = 0
+        local text = self:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "xx")
+        for line in text:gmatch("[^\n]+") do
+            local _, signs = line:gsub("[^\128-\191]", "")
+            widest = math.max(widest, signs * 5)
+        end
+        return widest
+    end
     function frame:Enable() self.enabled = true end
     function frame:Disable() self.enabled = false end
     function frame:Show() self.shown = true end
@@ -257,7 +276,8 @@ end
 --   locale ("frFR"), region (3 = Europe), faction ("Alliance"), now (epoch),
 --   charDB (ForeverAuctionCharDB enregistré), db (ForeverAuctionDB),
 --   addons = { [nom] = table de prix | "MISSING" | "DISABLED" } : ce que
---   LoadAddOn trouve ; un addon absent de la liste est chargé depuis le disque.
+--   LoadAddOn trouve ; un addon absent de la liste est chargé depuis le disque,
+--   sauf ceux de l'app Windows (ForeverAuction_Live1…), alors manquants.
 -- game.ah décrit l'hôtel des ventes : replicate = { { objet, pile, prix d'achat de la pile } },
 -- browse = lignes de navigation, commodity = { [objet] = { prix unitaire, quantité } },
 -- items = { [objet] = { { prix d'achat, quantité }, ... } }.
@@ -266,6 +286,7 @@ function Game.start(options)
     local game = { chat = {}, loadRequests = {}, frames = {}, tooltipHooks = {}, timers = {},
         now = options.now or os.time(), ah = { replicate = {}, browse = {}, commodity = {}, items = {} },
         replicateCalls = 0, itemNames = {}, bags = {}, mail = {}, searches = {}, recipes = {}, itemData = {}, worn = {},
+        secureActions = {}, spellOpens = {},
         profession = { professionName = "Alchimie", skillLevel = 60, maxSkillLevel = 150, skillModifier = 0 } }
 
     ForeverAuction = nil
@@ -279,7 +300,9 @@ function Game.start(options)
     GetLocale = function() return options.locale or "frFR" end
     GetCurrentRegion = function() return options.region or 3 end
     UnitExists = function(unit) return unit == "npc" and game.npcPresent == true end
-    UnitName = function() return options.name or "Halariel" end
+    -- Sous Forever, UnitName donne le prénom puis le nom de famille.
+    UnitName = function() return options.name or "Halariel", options.surname or "Spocky" end
+    UnitNameUnmodified = nil
     UnitGUID = function() return options.guid or "Player-1" end
     NUM_BAG_SLOTS = 4
     C_Container = {
@@ -389,7 +412,30 @@ function Game.start(options)
                 game.profession = game.tradeSkills[id]
             end
         end,
+        CanTradeSkillShowCraftingUI = function(spell) return game.craftingSpells[spell] == true end,
     }
+    -- Métiers du livre des sorts (game:learnProfessions) : GetProfessions donne
+    -- leurs places (premier, second, archéologie, pêche, cuisine, secourisme),
+    -- avec des trous comme le jeu ; le sort de chacun dans le livre des sorts.
+    game.professionSlots, game.professionBook, game.spellbook, game.craftingSpells = { n = 0 }, {}, {}, {}
+    GetProfessions = function()
+        return unpack(game.professionSlots, 1, game.professionSlots.n)
+    end
+    GetProfessionInfo = function(index)
+        local p = game.professionBook[index]
+        if p then
+            return p.name, p.icon, p.rank or 1, p.max or 75, 1, p.offset, p.id, 0
+        end
+    end
+    C_SpellBook = {
+        GetSpellBookItemInfo = function(slot)
+            local spell = game.spellbook[slot]
+            return spell and { spellID = spell } or nil
+        end,
+    }
+    InCombatLockdown = nil
+    -- Le bouton « Métiers » du micro-menu du jeu (aucun d'office).
+    ProfessionMicroButton = nil
     UnitFactionGroup = function(unit)
         if unit == "npc" then
             return game.npcFaction
@@ -425,6 +471,25 @@ function Game.start(options)
         if template and template:find("BasicFrameTemplate") then
             frame.CloseButton = newFrame(game)
         end
+        -- Bouton sûr du jeu : son clic fait l'action de ses attributs (relevée
+        -- dans game.secureActions) ; le sort d'un métier ouvre sa fenêtre
+        -- (game.spellOpens[sort] = le métier) ; puis son PostClick.
+        if template and template:find("SecureActionButtonTemplate") then
+            frame.scripts.OnClick = function(self)
+                local kind, spell = self:GetAttribute("type"), self:GetAttribute("spell")
+                game.secureActions[#game.secureActions + 1] = { type = kind, spell = spell,
+                    clickbutton = self:GetAttribute("clickbutton") }
+                local opened = kind == "spell" and game.spellOpens[spell]
+                if opened then
+                    game.profession = opened
+                    ProfessionsFrame.shown = true
+                    game:fire("TRADE_SKILL_SHOW")
+                end
+                if self.scripts.PostClick then
+                    self.scripts.PostClick(self)
+                end
+            end
+        end
         return frame
     end
     AuctionHouseFrame = newFrame(game)
@@ -440,10 +505,13 @@ function Game.start(options)
     CharacterFrame = newFrame(game)
     ProfessionsFrame = newFrame(game)
     ProfessionsFrame.CraftingPage = { SchematicForm = { Init = function() end } }
+    IsControlKeyDown = function() return game.control == true end
+    IsMetaKeyDown = function() return false end
     C_Timer = {
         After = function(delay, callback) game.timers[#game.timers + 1] = { at = game.now + delay, fn = callback } end,
     }
-    Enum = { TooltipDataType = { Item = 0 }, BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_9 = 14 } }
+    Enum = { TooltipDataType = { Item = 0 }, BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_9 = 14 },
+        SpellBookSpellBank = { Player = 0 } }
     TooltipDataProcessor = {
         AddTooltipPostCall = function(_, hook) game.tooltipHooks[#game.tooltipHooks + 1] = hook end,
     }
@@ -471,8 +539,15 @@ function Game.start(options)
         LoadAddOn = function(name)
             game.loadRequests[#game.loadRequests + 1] = name
             local found = (options.addons or {})[name]
+            local live = name:find("^ForeverAuction_Live") ~= nil
+            if live and not found then
+                found = "MISSING"
+            end
             if found == "MISSING" or found == "DISABLED" then
                 return false, found
+            elseif live then
+                ForeverAuction.live = found
+                return true
             elseif type(found) == "table" then
                 ForeverAuction.data = found
                 return true
@@ -592,6 +667,22 @@ function Game.start(options)
         self:runTimers()
     end
 
+    -- Métiers du personnage dans le livre des sorts : { { slot (place dans
+    -- GetProfessions, 1 à 6), name, icon, rank, max, id, spell, crafting
+    -- (faux : son sort n'ouvre pas de fenêtre de fabrication, la récolte) } }.
+    function game:learnProfessions(list)
+        self.professionSlots, self.professionBook, self.spellbook, self.craftingSpells = { n = 0 }, {}, {}, {}
+        for i, p in ipairs(list) do
+            local index, offset = 10 + i, 100 * i
+            self.professionSlots[p.slot or i] = index
+            self.professionSlots.n = math.max(self.professionSlots.n, p.slot or i)
+            self.professionBook[index] = { name = p.name, icon = p.icon or 136240, rank = p.rank, max = p.max,
+                id = p.id, offset = offset }
+            self.spellbook[offset + 1] = p.spell
+            self.craftingSpells[p.spell] = p.crafting ~= false
+        end
+    end
+
     -- Sélectionne une recette dans la fenêtre des métiers.
     function game:selectRecipe(id)
         ProfessionsFrame.CraftingPage.SchematicForm:Init({ recipeID = id })
@@ -603,11 +694,29 @@ function Game.start(options)
         self:runTimers()
     end
 
+    -- Tape ou colle [text] dans le champ [field], comme le joueur.
+    function game:type(field, text)
+        field:SetFocus()
+        field:SetText(text)
+        field.scripts.OnTextChanged(field, true)
+    end
+
+    -- Ctrl+C dans le champ qui a le curseur ; renvoie ce qu'il contient.
+    function game:copy()
+        local field = self.focus
+        self.control = true
+        if field.scripts.OnKeyDown then
+            field.scripts.OnKeyDown(field, "C")
+        end
+        self.control = false
+        local text = field:GetText()
+        self:runTimers(0.2)
+        return text
+    end
+
     -- Colle [text] dans la fenêtre d'import (ouverte par /fah import).
     function game:paste(text)
-        local box = ForeverAuction.importBox
-        box:SetText(text)
-        box.scripts.OnTextChanged(box, true)
+        self:type(ForeverAuction.importBox, text)
         return ForeverAuction.importStatus:GetText()
     end
 

@@ -2,8 +2,9 @@
 --
 -- Deux sources : les prix du serveur, embarqués dans l'addon de prix de la
 -- région (avec le minimum 24 h plus tôt et le prix habituel des 7 derniers
--- jours), et les relevés faits en jeu (Scan.lua), rangés dans
--- ForeverAuctionDB. Pour un objet, le prix le plus récent l'emporte.
+-- jours) ou apportés par l'app Windows (Live.lua), et les relevés faits en jeu
+-- (Scan.lua), rangés dans ForeverAuctionDB. Pour un objet, le prix le plus
+-- récent l'emporte.
 local _, ns = ...
 local T = ns.T
 
@@ -105,8 +106,15 @@ local function Changed()
     ns.Emit("PRICES_CHANGED")
 end
 
-local function Finish(id, house)
+local Decode
+
+-- [items] : ce qui vient d'être décodé ; des prix plus récents ont pu arriver
+-- entre-temps (ns.UseHouses).
+local function Finish(id, house, items)
     decoded[id] = house
+    if data.houses[id].items ~= items then
+        Decode(id)
+    end
     Changed()
     local calls = waiting[id]
     waiting[id] = nil
@@ -133,6 +141,10 @@ function ns.Ensure(id, done)
         return -- déjà en cours
     end
     decoded[id] = false
+    Decode(id)
+end
+
+function Decode(id)
     local items = data.houses[id].items
     local work = coroutine.create(function()
         local low, quantity, dayAgo, usual = {}, {}, {}, {}
@@ -155,12 +167,29 @@ function ns.Ensure(id, done)
             decoded[id], waiting[id] = nil, nil
             error(house)
         elseif coroutine.status(work) == "dead" then
-            Finish(id, house)
+            Finish(id, house, items)
         else
             C_Timer.After(0, Step)
         end
     end
     Step()
+end
+
+-- Adopte les hôtels de [houses] plus récents que ceux déjà là ; vrai s'il y en
+-- a. Un hôtel affiché garde ses prix le temps de décoder les nouveaux.
+function ns.UseHouses(houses)
+    local newer = false
+    for id, house in pairs(houses) do
+        local known = data.houses[id]
+        if not known or house.asOf > known.asOf then
+            data.houses[id] = house
+            newer = true
+            if decoded[id] then
+                Decode(id)
+            end
+        end
+    end
+    return newer
 end
 
 -- Libère les hôtels décodés qui ne servent plus (après une reconnaissance).

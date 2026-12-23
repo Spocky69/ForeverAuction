@@ -15,10 +15,11 @@ local floor, format, max = math.floor, string.format, math.max
 
 ns.TITLE = "|cffe6cc80Forever Auction|r"
 
--- Lien avec l'app (/fah import, bouton d'import de la liste) : coupé pour la
--- première sortie (décidé le 20 décembre 2026), le reste de l'addon n'en
--- dépend pas ; true le rétablit.
-ns.APP_LINK = false
+-- Lien avec l'app dans les deux sens : /fah import et l'import de la liste
+-- (app vers jeu), /fah app et le QR de la liste (jeu vers app). Coupé pour la
+-- première sortie, rétabli le 21 décembre 2026 ; le reste de l'addon n'en
+-- dépend pas, false le coupe à nouveau.
+ns.APP_LINK = true
 ns.GREEN, ns.RED, ns.GREY = "|cff40ff40", "|cffff6060", "|cff9d9d9d"
 
 function ns.Print(message)

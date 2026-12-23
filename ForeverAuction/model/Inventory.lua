@@ -64,7 +64,13 @@ local function Me()
         me = { bags = {}, bank = {}, mail = {}, bought = {} }
         ForeverAuctionDB.characters[key] = me
     end
-    me.name, me.region = UnitName("player"), GetCurrentRegion and GetCurrentRegion() or 0
+    -- Sous Forever, le nom de famille vient après le prénom (à la place du
+    -- royaume) : l'app en a besoin pour ajouter le personnage (QR, AppLink.lua).
+    local name, surname = (UnitNameUnmodified or UnitName)("player")
+    me.name, me.region = name, GetCurrentRegion and GetCurrentRegion() or 0
+    if type(surname) == "string" and surname ~= "" then
+        me.surname = surname
+    end
     return me
 end
 

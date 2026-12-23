@@ -285,6 +285,32 @@ test("sans liste, le volet le dit, et l'import est dans son pied", function()
     expectEqual(ForeverAuction.importFrame.shown, true)
 end)
 
+test("à gauche des icônes de l'app, le pied dit à quoi elles servent, sans recouvrir l'état", function()
+    local game = Game.start({ now = NOW, addons = { ForeverAuction_PrixEU = Europe() } })
+    game:login()
+    game:openAuctionHouse("Alliance")
+    local dock = game:dock()
+    local function NoteAt(width)
+        dock.panel.GetWidth = function() return width end
+        dock:Draw()
+        local text = dock.note:GetText()
+        if text ~= "" then
+            -- De son bord gauche au bout de l'état.
+            local left = width + dock.note.points[1][4] - dock.note:GetStringWidth()
+            expectEqual(left > 14 + dock.status:GetStringWidth(), true, "sans recouvrir l'état à " .. width)
+        end
+        return text
+    end
+    expectEqual(NoteAt(543), "Communique avec l'app Forever Auction (Android)")
+    expectEqual(NoteAt(400), "Communique avec l'app\nForever Auction (Android)", "taille d'office : deux lignes")
+    expectEqual(NoteAt(360), "Forever Auction\n(Android)", "volet étroit : le nom seul")
+    expectEqual(NoteAt(250), "")
+    NoteAt(543)
+    dock:Select("trends")
+    dock:Draw()
+    expectEqual(dock.note:GetText(), "", "les autres onglets n'ont pas ces icônes")
+end)
+
 test("lien avec l'app coupé, comme dans l'addon publié : ni import au pied du volet, ni /fah import, ni dans l'aide", function()
     local game = Game.start({ now = NOW, addons = { ForeverAuction_PrixEU = Europe() }, appLink = false })
     game:login()
@@ -294,6 +320,7 @@ test("lien avec l'app coupé, comme dans l'addon publié : ni import au pied du 
     for _, button in ipairs(dock.footerActions) do
         expectEqual(button.shown == true and button.texture.icon == "import", false, "pas de bouton d'import")
     end
+    expectEqual(dock.note:GetText(), "", "ni le nom de l'app")
     game:slash("import")
     expectEqual(rawget(ForeverAuction, "importFrame"), nil, "pas de fenêtre d'import")
     expectNotContains(game:allChat(), "import")

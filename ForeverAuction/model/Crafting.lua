@@ -255,6 +255,88 @@ function ns.ClickTabText(name)
         "%s: clicca la sua scheda a destra della finestra delle professioni."), name)
 end
 
+-- ---------------------------------------------------------------------------
+-- Métiers du personnage, fenêtre fermée
+--
+-- Le jeu ne donne les recettes d'un métier (C_TradeSkillUI) que pendant que
+-- sa fenêtre est ouverte ; le livre des sorts, lui, dit toujours quels
+-- métiers le personnage a et quel sort ouvre chacun. Un addon ne peut pas
+-- ouvrir un métier lui-même (OpenTradeSkill est refusé dans Forever) : la
+-- vue pose un bouton sûr du jeu qui lance ce sort (Kit.SecureOver).
+
+-- Récolte : pas de fenêtre de fabrication (si le jeu ne sait pas le dire).
+local GATHERING = { [182] = true, [186] = true, [356] = true, [393] = true }
+
+-- Sort de la case [slot] du livre des sorts du personnage, ou nil.
+local function SpellAt(slot)
+    if C_SpellBook and C_SpellBook.GetSpellBookItemInfo then
+        local bank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        local ok, info = pcall(C_SpellBook.GetSpellBookItemInfo, slot, bank)
+        return ok and type(info) == "table" and (info.spellID or info.actionID) or nil
+    end
+    if GetSpellBookItemInfo then
+        local ok, kind, id = pcall(GetSpellBookItemInfo, slot, "spell")
+        return ok and kind == "SPELL" and id or nil
+    end
+end
+
+-- Le sort [spell] ouvre-t-il une fenêtre de fabrication ? nil : le jeu ne le dit pas.
+local function OpensCrafting(spell)
+    local can = C_TradeSkillUI and C_TradeSkillUI.CanTradeSkillShowCraftingUI
+    if not can then
+        return nil
+    end
+    local ok, result = pcall(can, spell)
+    return ok and result == true
+end
+
+-- Métiers du personnage qui ont une fenêtre de fabrication, d'après le livre
+-- des sorts : { { name, icon, level, max, id (comme les métiers notés),
+-- spell (le sort qui ouvre sa fenêtre) } }, dans l'ordre du jeu ; vide si le
+-- jeu ne les donne pas.
+function ns.CharacterProfessions()
+    local out = {}
+    if not (GetProfessions and GetProfessionInfo) then
+        return out
+    end
+    local count = select("#", GetProfessions())
+    local indexes = { GetProfessions() }
+    for i = 1, count do
+        local index = indexes[i]
+        local name, icon, rank, max, spells, offset, id, modifier
+        if index then
+            name, icon, rank, max, spells, offset, id, modifier = GetProfessionInfo(index)
+        end
+        if type(name) == "string" and name ~= "" then
+            local spell
+            for s = 1, spells or 0 do
+                local candidate = SpellAt((offset or 0) + s)
+                local opens = candidate and OpensCrafting(candidate)
+                if opens or (opens == nil and candidate and not GATHERING[id]) then
+                    spell = candidate
+                    break
+                end
+            end
+            if spell then
+                out[#out + 1] = { name = name, icon = icon, level = (rank or 0) + (modifier or 0), max = max or 0,
+                    id = id, spell = spell }
+            end
+        end
+    end
+    return out
+end
+
+-- Le métier [profession] du personnage (ns.CharacterProfessions) est-il noté
+-- avec ses recettes ?
+function ns.ProfessionNoted(profession)
+    for name, noted in pairs(ns.MyProfessions()) do
+        if (profession.id and noted.id == profession.id) or name == profession.name then
+            return ns.ProfessionComplete(noted)
+        end
+    end
+    return false
+end
+
 -- Compétence notée du métier de numéro [id] (129 : Secourisme), ou nil.
 function ns.ProfessionLevel(id)
     for _, profession in pairs(ns.MyProfessions()) do
@@ -306,23 +388,38 @@ function ns.AddRecipeToList(recipe, crafts)
 end
 
 -- ---------------------------------------------------------------------------
--- Les trois modes de l'onglet Métiers de l'app (professions_view.dart)
+-- Les quatre modes de la vue Métiers (les trois de l'onglet Métiers de l'app,
+-- professions_view.dart, plus la montée avec revente)
 --
--- « progress » : les composants à acheter en moyenne pour un point de
--- compétence (ceux d'une fabrication divisés par la chance de monter), la
--- recette la moins chère par point en tête, la revente non comptée ; seules
--- les recettes qui donnent encore des points. « profit » : le bénéfice en
--- vendant l'objet à l'hôtel, commission déduite, moins les composants ; puis
--- les recettes qui n'ont qu'une partie des prix. « sale » : ce que rapporte
--- la vente, commission déduite, moins les composants qui manquent au
--- personnage (ceux qu'il a, dans ses sacs, sa banque ou son courrier, ne
--- coûtent rien) ; seuls les objets en vente à l'hôtel. L'app, qui ne voit pas
--- les sacs, compte tous les composants comme déjà là.
-ns.CRAFT_MODES = { "progress", "profit", "sale" }
+-- « progress » (coût par point) : les composants à acheter en moyenne pour un
+-- point de compétence (ceux d'une fabrication divisés par la chance de
+-- monter), la recette la moins chère par point en tête, la revente non
+-- comptée ; seules les recettes qui donnent encore des points. « resale »
+-- (coût avec revente) : les mêmes recettes, chacune au prix d'une seule
+-- fabrication, composants moins la vente de l'objet à l'hôtel, commission
+-- déduite ; la chance de monter n'y est pas comptée (choix du joueur,
+-- 21 décembre), l'objet sans prix à l'hôtel compté sans revente. « profit »
+-- (le plus rentable, composants achetés) : le bénéfice en vendant l'objet à
+-- l'hôtel, commission déduite, moins les composants ; puis les recettes qui
+-- n'ont qu'une partie des prix. « sale » (le plus rentable avec vos
+-- composants) : ce que rapporte la vente, commission déduite, moins les
+-- composants qui manquent au personnage (ceux qu'il a, dans ses sacs, sa
+-- banque ou son courrier, ne coûtent rien) ; seuls les objets en vente à
+-- l'hôtel. L'app, qui ne voit pas les sacs, compte tous les composants comme
+-- déjà là.
+ns.CRAFT_MODES = { "progress", "resale", "profit", "sale" }
+
+-- Les modes de la montée en compétence : seules les recettes qui donnent
+-- encore des points, rien à montrer au maximum de la compétence.
+function ns.LevelingMode(mode)
+    return mode == "progress" or mode == "resale"
+end
 
 local function Rank(row, mode)
     if mode == "progress" then
         return row.perPoint and 0 or 2
+    elseif mode == "resale" then
+        return row.net and row.chance and row.chance > 0 and 0 or 2
     elseif mode == "sale" then
         if not row.value.product then
             return 2
@@ -339,6 +436,8 @@ end
 local function Score(row, mode)
     if mode == "progress" then
         return -(row.perPoint or 0)
+    elseif mode == "resale" then
+        return -(row.net or 0)
     elseif mode == "sale" then
         return row.saleOwned or row.value.saleNet or 0
     end
@@ -357,7 +456,8 @@ end
 -- complete, capped, rows (triées, celles qui ont un chiffre), all ([recette]
 -- = ligne, toutes), hidden (sans chiffre) } ; nil si le métier n'est pas noté.
 -- Une ligne : { recipe, name, difficulty, parts, value, chance, estimated,
--- perPoint }.
+-- perPoint, net (composants moins revente d'une fabrication), missingCost,
+-- saleOwned }.
 function ns.CraftList(name, mode)
     local profession = ns.MyProfessions()[name]
     if not profession then
@@ -365,7 +465,7 @@ function ns.CraftList(name, mode)
     end
     local out = { name = name, level = profession.level, max = profession.max,
         complete = ns.ProfessionComplete(profession), rows = {}, all = {}, hidden = 0,
-        capped = mode == "progress" and (profession.max or 0) > 0 and profession.level >= profession.max }
+        capped = ns.LevelingMode(mode) and (profession.max or 0) > 0 and profession.level >= profession.max }
     if not out.complete then
         return out
     end
@@ -379,6 +479,10 @@ function ns.CraftList(name, mode)
                 value = value, chance = chance, estimated = estimated }
             if value.costKnown and chance and chance > 0 then
                 row.perPoint = floor(value.cost / chance + 0.5)
+            end
+            -- Une fabrication, revente déduite (rien sans prix à l'hôtel).
+            if value.costKnown then
+                row.net = value.cost - (value.saleNet or 0)
             end
             -- Vente : ce que coûtent les composants qui manquent pour une fabrication.
             if value.saleNet then

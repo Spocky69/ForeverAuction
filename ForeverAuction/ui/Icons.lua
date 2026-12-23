@@ -36,4 +36,5 @@ ns.ICONS = {
     box_off = { 0.375, 0.5, 0.75, 1 }, -- check_box_outline_blank
     search = { 0.5, 0.625, 0.75, 1 }, -- search
     minus = { 0.625, 0.75, 0.75, 1 }, -- remove
+    phone = { 0.75, 0.875, 0.75, 1 }, -- send_to_mobile_outlined
 }

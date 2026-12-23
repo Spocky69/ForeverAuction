@@ -81,9 +81,12 @@ end
 
 local function Help()
     -- L'import n'est cité que si le lien avec l'app est ouvert (ns.APP_LINK).
-    local import = ns.APP_LINK and T("/fah import : importer la liste de l'app · ", "/fah import: import the app's list · ",
-        "/fah import: Liste der App importieren · ", "/fah import: importar la lista de la app · ",
-        "/fah import: importar a lista do app · ", "/fah import: importa la lista dell'app · ") or ""
+    local import = ns.APP_LINK and T("/fah import : importer la liste de l'app · /fah app : envoyer à l'app · ",
+        "/fah import: import the app's list · /fah app: send to the app · ",
+        "/fah import: Liste der App importieren · /fah app: an die App senden · ",
+        "/fah import: importar la lista de la app · /fah app: enviar a la app · ",
+        "/fah import: importar a lista do app · /fah app: enviar para o app · ",
+        "/fah import: importa la lista dell'app · /fah app: invia all'app · ") or ""
     ns.Print(T("/fah : état · ", "/fah: status · ", "/fah: Status · ", "/fah: estado · ", "/fah: estado · ", "/fah: stato · ")
         .. T("/fah options : options · ", "/fah options: options · ", "/fah optionen: Optionen · ", "/fah opciones: opciones · ",
             "/fah opcoes: opções · ", "/fah opzioni: opzioni · ")
@@ -105,6 +108,7 @@ end
 local SCAN_WORDS = { releve = true, ["relevé"] = true, scan = true }
 local PROBE_WORDS = { sonde = true, probe = true, sonda = true }
 local IMPORT_WORDS = { import = true, importer = true, importar = true, importa = true, importieren = true }
+local APP_WORDS = { app = true, qr = true }
 local OPTIONS_WORDS = { options = true, optionen = true, opciones = true, opcoes = true, ["opções"] = true, opzioni = true }
 local CRAFTING_WORDS = { metiers = true, ["métiers"] = true, crafting = true, berufe = true, profesiones = true,
     profissoes = true, professioni = true }
@@ -115,6 +119,8 @@ SlashCmdList.FOREVERAUCTION = function(message)
     local faction = UnitFactionGroup("player")
     if ns.APP_LINK and IMPORT_WORDS[command] then
         return ns.ShowImport()
+    elseif ns.APP_LINK and APP_WORDS[command] then
+        return ns.ShowAppLink()
     elseif OPTIONS_WORDS[command] then
         return ns.ShowOptions()
     elseif CRAFTING_WORDS[command] then
@@ -153,5 +159,8 @@ end
 
 ns.On("PLAYER_LOGIN", function()
     problem = ns.LoadPrices()
+    if not problem then
+        ns.StartLive()
+    end
     StatusWhenReady(UnitFactionGroup("player"))
 end)

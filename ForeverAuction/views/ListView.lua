@@ -96,6 +96,15 @@ local function Rows(context)
     return out
 end
 
+-- Ce que font les deux icônes du pied : une ligne, deux, ou le nom seul.
+local function AppNote()
+    local lead = T("Communique avec l'app", "Works with the", "Kommuniziert mit der", "Se comunica con la app",
+        "Comunica com o app", "Comunica con l'app")
+    local name = T("Forever Auction (Android)", "Forever Auction app (Android)", "Forever-Auction-App (Android)",
+        "Forever Auction (Android)", "Forever Auction (Android)", "Forever Auction (Android)")
+    return { lead .. " " .. name, lead .. "\n" .. name, (name:gsub(" %(", "\n(")) }
+end
+
 ns.Views.list = {
     icon = "list",
     Title = function()
@@ -126,8 +135,19 @@ ns.Views.list = {
         if not ns.APP_LINK then
             return text
         end
-        return text, { { icon = "import", tip = T("Importer la liste de l'app", "Import the app's list",
-            "Liste der App importieren", "Importar la lista de la app", "Importar a lista do app",
-            "Importa la lista dell'app"), onClick = ns.ShowImport } }
+        return text, {
+            { icon = "import", tip = T("Importer la liste de l'app Forever Auction (Android)",
+                "Import the list of the Forever Auction app (Android)",
+                "Liste der Forever-Auction-App (Android) importieren",
+                "Importar la lista de la app Forever Auction (Android)",
+                "Importar a lista do app Forever Auction (Android)",
+                "Importa la lista dell'app Forever Auction (Android)"), onClick = ns.ShowImport },
+            { icon = "phone", tip = T("Envoyer ce personnage et sa liste à l'app Forever Auction (Android), par QR code",
+                "Send this character and their list to the Forever Auction app (Android), by QR code",
+                "Diesen Charakter und seine Liste per QR-Code an die Forever-Auction-App (Android) senden",
+                "Enviar este personaje y su lista a la app Forever Auction (Android), por código QR",
+                "Enviar este personagem e a lista dele para o app Forever Auction (Android), por QR code",
+                "Invia questo personaggio e la sua lista all'app Forever Auction (Android), con un codice QR"), onClick = ns.ShowAppLink },
+        }, AppNote()
     end,
 }

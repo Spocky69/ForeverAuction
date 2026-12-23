@@ -125,6 +125,21 @@ test("compétence au maximum : Progression le dit", function()
     game.profession.skillLevel = 150
     game:openProfession()
     expectEqual(ForeverAuction.CraftList("Alchimie", "progress").capped, true)
+    expectEqual(ForeverAuction.CraftList("Alchimie", "resale").capped, true, "la montée avec revente aussi")
+    expectEqual(ForeverAuction.CraftList("Alchimie", "profit").capped, false)
+end)
+
+test("Coût avec revente : une seule fabrication, composants moins la vente nette, la chance non comptée", function()
+    local game = Start()
+    game:openProfession()
+    local list = ForeverAuction.CraftList("Alchimie", "resale")
+    -- 3447 : 78 pc - 142 pc de vente nette = 64 pc gagnés ; 7836 (verte, 25 %) : 30 pc, pas 120 ;
+    -- 2330 : 104 pc. Ces deux-là n'ont pas de prix à l'hôtel : comptées sans revente.
+    expectEqual(Recipes(list), "3447,7836,2330")
+    expectEqual(list.rows[1].net, -64)
+    expectEqual(list.rows[2].net, 30, "la chance de monter n'est pas comptée")
+    expectEqual(list.rows[3].net, 104)
+    expectEqual(list.hidden, 1, "8888 : un composant sans prix")
 end)
 
 -- ---------------------------------------------------------------------------
@@ -290,18 +305,24 @@ test("« Ajouter à ma liste » ajoute les composants de N fabrications, puis re
     expectEqual(ForeverAuctionDB.list.groups[1].items[1].quantity, 4)
 end)
 
-test("une recette ajoutée en jeu survit à « Remplacer » à l'import de l'app", function()
+test("une recette ajoutée en jeu : « Fusionner » la garde, « Remplacer » refait la liste du personnage", function()
     local game = Start()
     game:openProfession()
     game:click(CraftView(game).list.rows[1].actions[1])
     game:slash("import")
     game:paste(WithCheck("FA1/eu/111/p1=Halariel;l1.g=1zx*k"))
-    game:click(ForeverAuction.importButtons.replace)
+    game:click(ForeverAuction.importButtons.merge)
     local groups = ForeverAuctionDB.list.groups
     expectEqual(#groups, 2)
     expectEqual(groups[1].crafted, 858)
     expectEqual(groups[2].goal, "g")
     expectEqual(groups[2].origin, "app")
+    game:slash("import")
+    game:paste(WithCheck("FA1/eu/111/p1=Halariel;l1.g=1zx*k"))
+    game:click(ForeverAuction.importButtons.replace)
+    groups = ForeverAuctionDB.list.groups
+    expectEqual(#groups, 1)
+    expectEqual(groups[1].goal, "g")
 end)
 
 test("à l'hôtel des ventes, l'onglet Métiers sert les recettes notées, fenêtre des métiers fermée", function()
@@ -704,3 +725,191 @@ test("les fenêtres de l'addon arrêtent la souris : les clics ne passent pas de
     expectEqual(ForeverAuction.importFrame.mouse, true, "fenêtre d'import")
 end)
 
+
+-- ---------------------------------------------------------------------------
+-- Modes en onglets nommés, titres des colonnes
+
+test("chaque mode a son onglet nommé et ses titres de colonnes ; Coût avec revente montre le net d'une fabrication", function()
+    local game = Start()
+    game:openProfession()
+    local view = CraftView(game)
+    expectEqual(view.modes.progress.label:GetText(), "Coût par point", "l'onglet choisi montre son nom")
+    expectEqual(view.countHead:GetText(), "Chance")
+    expectEqual(view.amountHead:GetText(), "Coût / point")
+    game:click(view.modes.resale)
+    expectEqual(view.modes.resale.selected, true)
+    expectEqual(view.modes.resale.label:GetText(), "Coût avec revente")
+    expectEqual(view.amountHead:GetText(), "Par fabrication")
+    local rows = view.list.entries
+    expectEqual(rows[1].amount, "|cff40ff40+ 64c|r", "la fabrication rapporte")
+    expectEqual(rows[1].count, "|cffffff0088 %|r", "la chance reste affichée")
+    -- 3447 dépliée (lignes 1 à 5), puis 7836 : sans prix à l'hôtel, comptée sans revente, en gris.
+    expectEqual(rows[6].amount, "|cff9d9d9d- 30c ?|r")
+    rows[6].tooltip(GameTooltip)
+    expectContains(GameTooltip.lines[#GameTooltip.lines], "compté sans revente")
+    expectContains(game:dock("professions").total:GetText(), "Commission de l'HV : 5 % déduite")
+    -- Rentable, composants achetés : la vente nette, puis le gain.
+    game:click(view.modes.profit)
+    expectEqual(view.countHead:GetText(), "Vente nette")
+    expectEqual(view.list.entries[1].count, "1s 42c")
+    -- Rentable avec vos composants : ce qui manque, puis le gain ; tout en sac, une coche verte.
+    game:click(view.modes.sale)
+    expectEqual(view.countHead:GetText(), "À acheter")
+    expectEqual(view.list.entries[1].count, "78c")
+    game.bags[0] = { { 2589, 2 }, { 3371, 1 } }
+    game:fire("BAG_UPDATE_DELAYED")
+    game:runTimers()
+    expectContains(view.list.entries[1].count, "|T", "une coche")
+    expectEqual(view.list.entries[1].amount, "|cff40ff40+ 1s 42c|r")
+end)
+
+test("un mode inconnu (enregistré par une autre version) redevient Coût par point", function()
+    local game = Start()
+    ForeverAuctionCharDB = { craft = { mode = "ancien" } }
+    game:openProfession()
+    expectEqual(CraftView(game).modes.progress.selected, true)
+end)
+
+-- ---------------------------------------------------------------------------
+-- Métiers jamais ouverts : un bouton ouvre leur fenêtre dans le jeu
+
+-- Alchimie et Cuisine ont une fenêtre de fabrication ; l'herboristerie
+-- (récolte) n'en a pas. Le sort de l'alchimie ouvre sa fenêtre.
+local function WithBook(game)
+    game:learnProfessions({
+        { slot = 1, name = "Alchimie", icon = 136240, rank = 60, max = 150, id = 171, spell = 2259 },
+        { slot = 2, name = "Herboristerie", rank = 70, max = 150, id = 182, spell = 2383, crafting = false },
+        { slot = 5, name = "Cuisine", icon = 133971, rank = 1, max = 75, id = 185, spell = 2550 },
+    })
+    game.spellOpens[2259] = { professionID = 171, professionName = "Alchimie", skillLevel = 60, maxSkillLevel = 150,
+        skillModifier = 0 }
+end
+
+-- Une place à l'écran pour [frame] (le bouton sûr s'y pose).
+local function Place(frame)
+    frame.GetRect = function() return 40, 300, 220, 24 end
+    return frame
+end
+
+local function AuctionCraft(game)
+    game:openAuctionHouse("Alliance")
+    game:click(game:dock().tabs.buttons.craft)
+    game:runTimers()
+    return CraftView(game, "auction")
+end
+
+test("les métiers du personnage viennent du livre des sorts, fenêtre fermée ; la récolte n'en fait pas partie", function()
+    local game = Start()
+    WithBook(game)
+    local professions = ForeverAuction.CharacterProfessions()
+    expectEqual(#professions, 2)
+    expectEqual(professions[1].name, "Alchimie")
+    expectEqual(professions[1].spell, 2259)
+    expectEqual(professions[1].id, 171)
+    expectEqual(professions[2].name, "Cuisine", "après les trous de GetProfessions")
+    -- Un jeu qui ne dit pas quel sort ouvre une fenêtre : la récolte est écartée par son numéro.
+    C_TradeSkillUI.CanTradeSkillShowCraftingUI = nil
+    expectEqual(#ForeverAuction.CharacterProfessions(), 2)
+end)
+
+test("rien de noté, à l'hôtel : un bouton par métier ; survolé, le bouton sûr du jeu lance le sort qui l'ouvre", function()
+    local game = Start()
+    WithBook(game)
+    local view = AuctionCraft(game)
+    expectContains(view.empty:GetText(), "que sa fenêtre ouverte")
+    expectEqual(view.opens[1].shown, true)
+    expectContains(view.opens[1]:GetText(), "Ouvrir Alchimie")
+    expectContains(view.opens[1]:GetText(), "|T136240:16|t")
+    expectContains(view.opens[2]:GetText(), "Ouvrir Cuisine")
+    expectEqual(view.opens[3].shown, false, "pas l'herboristerie")
+    -- Survol : le bouton sûr se pose à la place du bouton, à l'écran, avec le sort du métier.
+    local button = Place(view.opens[1])
+    button.scripts.OnEnter(button)
+    local secure = ForeverAuction.Kit.Secure()
+    expectEqual(secure.shown, true)
+    expectEqual(secure:GetAttribute("type"), "spell")
+    expectEqual(secure:GetAttribute("spell"), 2259)
+    expectEqual(secure.points[1][2], UIParent, "accroché à l'écran, pas au volet")
+    expectEqual(secure.points[1][4], 40)
+    expectEqual(secure.points[1][5], 300)
+    -- Le clic du joueur ouvre l'alchimie dans le jeu : ses recettes sont notées, la vue les montre.
+    game:click(secure)
+    game:runTimers()
+    expectEqual(game.secureActions[1].spell, 2259)
+    expectEqual(game.openedTradeSkill, nil, "rien d'appelé que le jeu refuse")
+    expectEqual(view.list.entries[1].text, "|cffff8040Potion de soins inférieure|r")
+    expectEqual(view.opens[1].shown, false)
+    -- Quitter le bouton sûr le retire.
+    secure.scripts.OnLeave(secure)
+    expectEqual(secure.shown, false)
+end)
+
+test("en combat, le bouton sûr ne se pose pas : le chat le dit ; il part à l'entrée en combat", function()
+    local game = Start()
+    WithBook(game)
+    local view = AuctionCraft(game)
+    local button = Place(view.opens[1])
+    button.scripts.OnEnter(button)
+    local secure = ForeverAuction.Kit.Secure()
+    expectEqual(secure.shown, true)
+    -- L'entrée en combat (encore permise à cet instant) le retire.
+    game:fire("PLAYER_REGEN_DISABLED")
+    expectEqual(secure.shown, false)
+    InCombatLockdown = function() return true end
+    button.scripts.OnEnter(button)
+    expectEqual(secure.shown, false)
+    game:click(button)
+    expectContains(game:lastChat(), "ouvrir un métier : hors combat seulement.")
+    InCombatLockdown = nil
+end)
+
+test("sans métier dans le livre des sorts, le bouton ouvre les métiers du jeu (micro-menu)", function()
+    local game = Start()
+    ProfessionMicroButton = CreateFrame("Button")
+    local view = AuctionCraft(game)
+    expectContains(view.opens[1]:GetText(), "Ouvrir les métiers du jeu")
+    expectEqual(view.opens[2].shown, false)
+    local button = Place(view.opens[1])
+    button.scripts.OnEnter(button)
+    local secure = ForeverAuction.Kit.Secure()
+    expectEqual(secure:GetAttribute("type"), "click")
+    expectEqual(secure:GetAttribute("clickbutton"), ProfessionMicroButton)
+    expectEqual(secure:GetAttribute("spell"), nil, "le sort d'avant est effacé")
+end)
+
+test("un métier jamais ouvert est dans le menu : à l'hôtel, sa ligne ouvre sa fenêtre par le bouton sûr", function()
+    local game = Start()
+    WithBook(game)
+    game:openProfession()
+    game:fire("TRADE_SKILL_CLOSE")
+    ProfessionsFrame.shown = false
+    local view = AuctionCraft(game)
+    expectEqual(view.opens[1].shown, false, "un métier noté : pas de bouton")
+    game:click(view.profession)
+    local entries = view.menu.list.entries
+    expectEqual(#entries, 2)
+    expectEqual(entries[2].text, "Cuisine  |cff9d9d9dà ouvrir une fois|r")
+    local row = Place(view.menu.list.rows[2])
+    row.scripts.OnEnter(row)
+    local secure = ForeverAuction.Kit.Secure()
+    expectEqual(secure:GetAttribute("spell"), 2550)
+    game:click(secure)
+    game:runTimers()
+    expectEqual(view.menu.frame.shown, false, "le menu se ferme")
+    expectEqual(ForeverAuctionCharDB.craft.profession, "Cuisine", "le volet suivra la cuisine")
+end)
+
+test("fenêtre des métiers ouverte, un métier jamais ouvert est dans le menu, sans bouton sûr", function()
+    local game = Start()
+    WithBook(game)
+    game.profession = { professionID = 171, professionName = "Alchimie", skillLevel = 60, maxSkillLevel = 150,
+        skillModifier = 0 }
+    game:openProfession()
+    local view = CraftView(game)
+    expectEqual(view.opens[1].shown, false)
+    game:click(view.profession)
+    local row = Place(view.menu.list.rows[2])
+    expectEqual(view.menu.list.entries[2].secure, nil, "aux métiers, l'onglet du jeu sert")
+    game:click(row)
+    expectContains(game:lastChat(), "Cuisine : cliquez son onglet")
+end)

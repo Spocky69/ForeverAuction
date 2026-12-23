@@ -116,17 +116,22 @@ function List.SetFollowed(item, on)
     Changed()
 end
 
--- Range un texte de l'app lu par ns.ParseTransfer. « replace » remplace ce
--- qui venait de l'app (groupes, suivis, alertes) et garde ce qui a été ajouté
--- en jeu ; « merge » garde tout et met à jour les mêmes lignes (même
--- personnage, même but, même objet). Un texte d'une autre région remplace
--- toute la liste.
+-- Range un texte de l'app lu par ns.ParseTransfer. « replace » refait toute la
+-- liste des personnages reçus, ajouts en jeu compris (un objet retiré dans
+-- l'app disparaît du jeu), et remplace le reste de ce qui venait de l'app
+-- (groupes, suivis, alertes) ; les ajouts en jeu des autres personnages et les
+-- étoiles mises en jeu restent. « merge » garde tout et met à jour les mêmes
+-- lignes (même personnage, même but, même objet). Un texte d'une autre région
+-- remplace toute la liste.
 function List.Import(plan, mode)
     local list = List.Get()
-    local groups, followed = {}, {}
+    local groups, followed, received = {}, {}, {}
+    for _, name in ipairs(plan.characters) do
+        received[name] = true
+    end
     if list.region == plan.region then
         for _, group in ipairs(list.groups) do
-            if mode == "merge" or group.origin ~= "app" then
+            if mode == "merge" or (group.origin ~= "app" and not received[group.character or ""]) then
                 groups[#groups + 1] = group
             end
         end
