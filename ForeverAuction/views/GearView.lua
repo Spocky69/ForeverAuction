@@ -327,9 +327,9 @@ local function SlotButton(frame, slot, point, x, y, side)
         end
     end)
     button:SetScript("OnEnter", function(self)
-        frame.SlotTooltip(self)
+        Kit.HoverItem(self, frame.SlotTooltip, frame.SlotTip)
     end)
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    button:SetScript("OnLeave", Kit.HideTip)
     frame.slots[slot] = button
     return button
 end
@@ -493,7 +493,30 @@ local function Build(parent, context)
     frame.prompt = Kit.Prompt(frame, 240)
     frame.context = context
 
-    -- Infobulle d'un emplacement : l'objet affiché, ce qu'il change, son prix.
+    local function ChoicesLine(slot)
+        local options = frame.options[slot]
+        if options then
+            GameTooltip:AddLine(format(T("Clic : %d choix en vente", "Click: %d choices on sale", "Klick: %d im Angebot",
+                "Clic: %d opciones a la venta", "Clique: %d opções à venda", "Clic: %d scelte in vendita"), #options),
+                Kit.GOLD[1], Kit.GOLD[2], Kit.GOLD[3])
+        end
+    end
+
+    -- Infobulle courte d'un emplacement : son nom, et comment en voir plus.
+    function frame.SlotTip(button)
+        local slot = button.slot
+        GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+        GameTooltip:SetText(SlotName(slot), 1, 1, 1)
+        ChoicesLine(slot)
+        if frame.items[slot] then
+            GameTooltip:AddLine(T("Maj : détails de l'objet", "Shift: item details", "Umschalt: Details des Gegenstands",
+                "Mayús: detalles del objeto", "Shift: detalhes do item", "Maiusc: dettagli dell'oggetto"),
+                0.6, 0.6, 0.6)
+        end
+        GameTooltip:Show()
+    end
+
+    -- Avec Maj : l'objet affiché, ce qu'il change, son prix.
     function frame.SlotTooltip(button)
         local current, slot = frame.current, button.slot
         GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
@@ -507,12 +530,7 @@ local function Build(parent, context)
         else
             GameTooltip:SetText(SlotName(slot), 1, 1, 1)
         end
-        local options = frame.options[slot]
-        if options then
-            GameTooltip:AddLine(format(T("Clic : %d choix en vente", "Click: %d choices on sale", "Klick: %d im Angebot",
-                "Clic: %d opciones a la venta", "Clique: %d opções à venda", "Clic: %d scelte in vendita"), #options),
-                Kit.GOLD[1], Kit.GOLD[2], Kit.GOLD[3])
-        end
+        ChoicesLine(slot)
         GameTooltip:Show()
     end
 
@@ -543,6 +561,7 @@ local function Build(parent, context)
                 Outfit.Choose(slot, nil)
             end,
         } }
+        local search = frame.context.search
         for _, option in ipairs(frame.options[slot] or {}) do
             local item = option.itemId
             local info = ns.PriceOf(item)
@@ -552,10 +571,10 @@ local function Build(parent, context)
                 amount = (info and not info.inGame) and (ns.GREY .. ns.Money(option.price) .. "|r")
                     or ns.Money(option.price),
                 tooltip = function(tooltip) UpgradeLines(tooltip, option) end,
-                actions = frame.context.search and { { icon = "search", color = Kit.DIM,
+                actions = search and { { icon = "search", color = Kit.DIM,
                     tip = T("Chercher à l'hôtel des ventes", "Search the auction house", "Im Auktionshaus suchen",
                         "Buscar en la casa de subastas", "Buscar na casa de leilões", "Cerca nella casa d'aste"),
-                    onClick = function() frame.context.search(item) end } } or nil,
+                    onClick = function() search(item) end } } or nil,
                 onClick = function()
                     frame.CloseChoices()
                     Outfit.Choose(slot, item)

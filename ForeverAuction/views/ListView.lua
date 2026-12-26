@@ -2,7 +2,7 @@
 -- personnage connecté et « Autres » dépliés, les autres repliés), puis par
 -- but, avec pour chaque objet le reste à acheter sur le besoin, son prix à
 -- l'hôtel affiché, l'étoile et la poubelle. À l'hôtel des ventes, cliquer un
--- objet le cherche.
+-- objet le propose à l'achat, avec ce qui manque.
 local _, ns = ...
 local T = ns.T
 local Kit = ns.Kit
@@ -64,7 +64,7 @@ local function ItemNeed(entry, line)
 end
 
 local function Rows(context)
-    local out = {}
+    local out, buy = {}, context.buy
     for _, section in ipairs(ns.ShoppingModel()) do
         local open = context.IsOpen(section.key, section.isMe or section.character == nil)
         out[#out + 1] = { key = section.key, indent = 0, fold = open,
@@ -87,7 +87,7 @@ local function Rows(context)
                         out[#out + 1] = ItemNeed({ indent = 2, item = item, line = line, text = ns.ItemLabel(item),
                             actions = { { icon = "trash", color = Kit.DIM, tip = RemoveTip(),
                                 onClick = function() ns.List.RemoveItem(group.listKey, item) end }, ns.StarAction(item) },
-                            onClick = context.search and function() context.search(item) end }, line)
+                            onClick = buy and function() buy(item, line.need, line.own) end }, line)
                     end
                 end
             end

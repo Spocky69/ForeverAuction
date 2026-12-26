@@ -295,8 +295,8 @@ test("sur la carte du monde, l'oreille va à gauche du bouton agrandir / réduir
     WorldMapFrame.shown = true
     WorldMapFrame.scripts.OnShow(WorldMapFrame)
     game:runTimers()
-    local dock = game:dock("worldmap")
-    local ear = dock.ear
+    local dock = game:dock()
+    local ear = game:ear("worldmap")
     expectEqual(ear.points[1][1], "RIGHT")
     expectEqual(ear.points[1][2], border.MaximizeMinimizeFrame, "à gauche du bouton agrandir / réduire")
     expectEqual(ear:GetFrameLevel(), 512, "au-dessus de la croix et du cadre")
@@ -313,9 +313,9 @@ test("à côté de la recherche de groupe, chargée après la connexion : volet 
     LFGParentFrame.shown = true
     LFGParentFrame.scripts.OnShow(LFGParentFrame)
     game:runTimers()
-    local dock = game:dock("groupfinder")
+    local dock = game:dock()
     expectEqual(dock:IsShown(), false)
-    game:click(dock.ear)
+    game:click(game:ear("groupfinder"))
     expectEqual(dock:IsShown(), true)
     expectEqual(dock.tabs.buttons.prep.selected, true)
     expectEqual(Items(dock.customs.prep), "1710,4544,3391")

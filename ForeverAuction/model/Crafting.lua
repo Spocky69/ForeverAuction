@@ -395,10 +395,11 @@ end
 -- point de compétence (ceux d'une fabrication divisés par la chance de
 -- monter), la recette la moins chère par point en tête, la revente non
 -- comptée ; seules les recettes qui donnent encore des points. « resale »
--- (coût avec revente) : les mêmes recettes, chacune au prix d'une seule
--- fabrication, composants moins la vente de l'objet à l'hôtel, commission
--- déduite ; la chance de monter n'y est pas comptée (choix du joueur,
--- 21 décembre), l'objet sans prix à l'hôtel compté sans revente. « profit »
+-- (coût avec revente) : les mêmes recettes, l'objet vendu à l'hôtel,
+-- commission déduite. Celles qui rapportent d'abord, le plus gros gain d'une
+-- fabrication en tête, la chance de monter non comptée ; puis celles qui
+-- coûtent, la moins chère par point en tête (choix du joueur, 26 décembre).
+-- L'objet sans prix à l'hôtel est compté sans revente. « profit »
 -- (le plus rentable, composants achetés) : le bénéfice en vendant l'objet à
 -- l'hôtel, commission déduite, moins les composants ; puis les recettes qui
 -- n'ont qu'une partie des prix. « sale » (le plus rentable avec vos
@@ -437,7 +438,8 @@ local function Score(row, mode)
     if mode == "progress" then
         return -(row.perPoint or 0)
     elseif mode == "resale" then
-        return -(row.net or 0)
+        -- Les gains (positifs) passent devant les pertes (par point, négatives).
+        return -(row.netPerPoint or row.net or 0)
     elseif mode == "sale" then
         return row.saleOwned or row.value.saleNet or 0
     end
@@ -456,8 +458,8 @@ end
 -- complete, capped, rows (triées, celles qui ont un chiffre), all ([recette]
 -- = ligne, toutes), hidden (sans chiffre) } ; nil si le métier n'est pas noté.
 -- Une ligne : { recipe, name, difficulty, parts, value, chance, estimated,
--- perPoint, net (composants moins revente d'une fabrication), missingCost,
--- saleOwned }.
+-- perPoint, net (composants moins revente d'une fabrication), netPerPoint (ce
+-- net par point, seulement s'il coûte), missingCost, saleOwned }.
 function ns.CraftList(name, mode)
     local profession = ns.MyProfessions()[name]
     if not profession then
@@ -483,6 +485,9 @@ function ns.CraftList(name, mode)
             -- Une fabrication, revente déduite (rien sans prix à l'hôtel).
             if value.costKnown then
                 row.net = value.cost - (value.saleNet or 0)
+                if row.net > 0 and chance and chance > 0 then
+                    row.netPerPoint = floor(row.net / chance + 0.5)
+                end
             end
             -- Vente : ce que coûtent les composants qui manquent pour une fabrication.
             if value.saleNet then

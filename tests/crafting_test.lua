@@ -129,24 +129,55 @@ test("compétence au maximum : Progression le dit", function()
     expectEqual(ForeverAuction.CraftList("Alchimie", "profit").capped, false)
 end)
 
-test("Coût avec revente : une seule fabrication, composants moins la vente nette, la chance non comptée", function()
+test("Coût avec revente : le gain d'une fabrication d'abord, puis les pertes par point", function()
     local game = Start()
     game:openProfession()
     local list = ForeverAuction.CraftList("Alchimie", "resale")
-    -- 3447 : 78 pc - 142 pc de vente nette = 64 pc gagnés ; 7836 (verte, 25 %) : 30 pc, pas 120 ;
-    -- 2330 : 104 pc. Ces deux-là n'ont pas de prix à l'hôtel : comptées sans revente.
+    -- 3447 : 78 pc - 142 pc de vente nette = 64 pc gagnés, la chance (88 %) non comptée ;
+    -- 7836 (verte, 25 %) : 30 pc, 120 par point ; 2330 (75 %) : 104 pc, 139 par point.
+    -- Ces deux-là n'ont pas de prix à l'hôtel : comptées sans revente.
     expectEqual(Recipes(list), "3447,7836,2330")
     expectEqual(list.rows[1].net, -64)
-    expectEqual(list.rows[2].net, 30, "la chance de monter n'est pas comptée")
-    expectEqual(list.rows[3].net, 104)
+    expectEqual(list.rows[1].netPerPoint, nil, "un gain n'est pas ramené au point")
+    expectEqual(list.rows[2].netPerPoint, 120)
+    expectEqual(list.rows[3].netPerPoint, 139)
     expectEqual(list.hidden, 1, "8888 : un composant sans prix")
+end)
+
+test("Coût avec revente : le plus gros gain en tête, même s'il monte moins ; la perte la moins chère par point ensuite", function()
+    local game = Start()
+    game.recipes = {
+        -- Orange : 142 - 78 = 64 pc gagnés.
+        [3447] = game.recipes[3447],
+        -- Verte (seuils de la potion) mais une étoffe de moins : 142 - 41 = 101 pc gagnés.
+        [4001] = { name = "Gain", difficulty = 2, output = 858, reagents = { { 2589, 1 }, { 3371, 1 } } },
+        -- 104 pc à 100 % : 104 par point, devant 30 pc à 25 % (120 par point).
+        [2330] = { name = "Orange", difficulty = 0, output = 118, reagents = { { 765, 1 }, { 3371, 1 } } },
+        [7836] = game.recipes[7836],
+        -- Perte malgré la vente : 200 - 142 = 58 pc à 87,5 % : 66 par point.
+        [4002] = { name = "Perte", difficulty = 0, output = 858, reagents = { { 765, 2 } } },
+    }
+    game:openProfession()
+    local list = ForeverAuction.CraftList("Alchimie", "resale")
+    expectEqual(Recipes(list), "4001,3447,4002,2330,7836")
+    expectEqual(list.rows[3].netPerPoint, 66)
+    local view = game:dock().customs.craft
+    game:click(view.modes.resale)
+    local amounts = {}
+    for _, row in ipairs(view.list.entries) do
+        if row.key then
+            amounts[#amounts + 1] = row.amount
+        end
+    end
+    expectEqual(amounts[1], "|cff40ff40+ 1s 1c|r")
+    expectEqual(amounts[3], "|cffff6060- 66c|r|cff9d9d9d / pt|r")
 end)
 
 -- ---------------------------------------------------------------------------
 -- Volet de la fenêtre des métiers
 
-local function CraftView(game, host)
-    return game:dock(host or "professions").customs.craft
+local function CraftView(game)
+    return game:dock().customs.craft
 end
 
 local function Texts(view)
@@ -160,7 +191,7 @@ end
 test("le volet s'ouvre avec la fenêtre des métiers, en Progression, la meilleure recette dépliée", function()
     local game = Start()
     game:openProfession()
-    local dock = game:dock("professions")
+    local dock = game:dock()
     expectEqual(dock:IsShown(), true)
     expectEqual(dock.tabs.buttons.craft.selected, true)
     local view = CraftView(game)
@@ -210,7 +241,7 @@ test("la recette choisie dans la fenêtre du jeu se déplie à sa place, sans re
     expectEqual(rows[8].item, 765, "ses composants suivent")
 end)
 
-test("cliquer une recette la déplie sur place, cliquer de nouveau la replie", function()
+test("cliquer une recette la déplie sur place ; cliquer de nouveau la garde, la flèche la replie", function()
     local game = Start()
     game:openProfession()
     local view = CraftView(game)
@@ -221,7 +252,13 @@ test("cliquer une recette la déplie sur place, cliquer de nouveau la replie", f
     expectEqual(rows[6].fold, true)
     expectEqual(rows[1].text, "|cffff8040Potion de soins inférieure|r")
     game:click(view.list.rows[6])
+    expectEqual(view.list.entries[6].fold, true)
+    expectEqual(view.list.entries[6].tag, "check")
+    expectEqual(view.list.rows[6].toggle.shown, true)
+    expectEqual(view.list.rows[7].toggle.shown, false, "un composant n'a pas de flèche")
+    game:click(view.list.rows[6].toggle)
     expectEqual(view.list.entries[6].fold, false)
+    expectEqual(view.list.entries[6].tag, "check", "repliée, toujours choisie")
 end)
 
 test("une longue liste a une barre de défilement, qui fait défiler", function()
@@ -257,7 +294,7 @@ test("les modes changent le chiffre de chaque recette, et le mode est gardé", f
     local view = CraftView(game)
     game:click(view.modes.profit)
     expectEqual(view.list.entries[1].amount, "|cff40ff40+ 64c|r")
-    expectContains(game:dock("professions").total:GetText(), "Commission de l'HV : 5 % déduite")
+    expectContains(game:dock().total:GetText(), "Commission de l'HV : 5 % déduite")
     game:click(view.modes.sale)
     -- Rien en sac : la vente moins tous les composants, comme la rentabilité.
     expectEqual(view.list.entries[1].amount, "|cff40ff40+ 64c|r")
@@ -333,11 +370,12 @@ test("à l'hôtel des ventes, l'onglet Métiers sert les recettes notées, fenê
     game:openAuctionHouse("Alliance")
     local dock = game:dock()
     game:click(dock.tabs.buttons.craft)
-    local view = CraftView(game, "auction")
+    local view = CraftView(game)
     expectEqual(view.list.entries[1].text, "|cffff8040Potion de soins inférieure|r")
-    -- Cliquer un composant le cherche.
+    -- Cliquer un composant le propose à l'achat.
     game:click(view.list.rows[2])
-    expectEqual(game.searches[1], "Étoffe de lin")
+    expectEqual(game.offer.item, 2589)
+    expectEqual(game.offer.quantity, 2)
     -- Ajouter à la liste depuis l'hôtel, sans la fenêtre des métiers.
     game:click(view.list.rows[1].actions[1])
     game:click(dock.tabs.buttons.list)
@@ -359,7 +397,7 @@ test("plusieurs métiers notés : un menu choisit celui qu'on regarde", function
     ProfessionsFrame.shown = false
     game:openAuctionHouse("Alliance")
     game:click(game:dock().tabs.buttons.craft)
-    local view = CraftView(game, "auction")
+    local view = CraftView(game)
     expectContains(view.profession.text:GetText(), "Couture", "le dernier métier ouvert")
     game:click(view.profession)
     expectEqual(#view.menu.list.entries, 2)
@@ -375,14 +413,14 @@ test("un métier noté par la version 0.6 demande de rouvrir sa fenêtre", funct
         bought = {}, professions = { Alchimie = { level = 60, max = 150, recipes = { 3447, 2330 }, at = NOW } } }
     game:openAuctionHouse("Alliance")
     game:click(game:dock().tabs.buttons.craft)
-    expectContains(CraftView(game, "auction").empty:GetText(), "Ouvrez une fois la fenêtre de ce métier")
+    expectContains(CraftView(game).empty:GetText(), "Ouvrez une fois la fenêtre de ce métier")
 end)
 
 test("fermer le volet le garde fermé ; /fah metiers le rouvre", function()
     local game = Start()
     game:openProfession()
-    local dock = game:dock("professions")
-    game:click(dock.ear)
+    local dock = game:dock()
+    game:click(game:ear("professions"))
     expectEqual(dock:IsShown(), false)
     game:fire("TRADE_SKILL_CLOSE")
     game:openProfession()
@@ -396,7 +434,7 @@ test("le panneau des métiers fermé en 0.6 donne un volet fermé", function()
     game.recipes = {}
     game:login()
     game:openProfession()
-    expectEqual(game:dock("professions"):IsShown(), false)
+    expectEqual(game:dock():IsShown(), false)
     expectEqual(ForeverAuctionDB.crafting, nil)
 end)
 
@@ -703,7 +741,7 @@ test("le volet se pose après les onglets des métiers qui dépassent de la fen�
     ProfessionsFrame.ProfessionsOverviewTab = Tab(850)
     ProfessionsFrame.rightProfessionTabs = { Tab(862), Tab(858) }
     game:openProfession()
-    local point = game:dock("professions").panel.points[1]
+    local point = game:dock().panel.points[1]
     expectEqual(point[1], "TOPLEFT")
     expectEqual(point[3], "TOPRIGHT")
     expectEqual(point[4], 64, "2 + 62 qui dépassent")
@@ -720,7 +758,7 @@ test("les fenêtres de l'addon arrêtent la souris : les clics ne passent pas de
     game:openProfession()
     game:openAuctionHouse("Alliance")
     game:slash("import")
-    expectEqual(game:dock("professions").panel.mouse, true, "volet des métiers")
+    expectEqual(game:dock().panel.mouse, true, "volet des métiers")
     expectEqual(game:dock().panel.mouse, true, "volet de l'hôtel des ventes")
     expectEqual(ForeverAuction.importFrame.mouse, true, "fenêtre d'import")
 end)
@@ -729,7 +767,7 @@ end)
 -- ---------------------------------------------------------------------------
 -- Modes en onglets nommés, titres des colonnes
 
-test("chaque mode a son onglet nommé et ses titres de colonnes ; Coût avec revente montre le net d'une fabrication", function()
+test("chaque mode a son onglet nommé et ses titres de colonnes ; Coût avec revente montre un gain ou un coût par point", function()
     local game = Start()
     game:openProfession()
     local view = CraftView(game)
@@ -739,15 +777,15 @@ test("chaque mode a son onglet nommé et ses titres de colonnes ; Coût avec rev
     game:click(view.modes.resale)
     expectEqual(view.modes.resale.selected, true)
     expectEqual(view.modes.resale.label:GetText(), "Coût avec revente")
-    expectEqual(view.amountHead:GetText(), "Par fabrication")
+    expectEqual(view.amountHead:GetText(), "Gain ou coût")
     local rows = view.list.entries
     expectEqual(rows[1].amount, "|cff40ff40+ 64c|r", "la fabrication rapporte")
     expectEqual(rows[1].count, "|cffffff0088 %|r", "la chance reste affichée")
     -- 3447 dépliée (lignes 1 à 5), puis 7836 : sans prix à l'hôtel, comptée sans revente, en gris.
-    expectEqual(rows[6].amount, "|cff9d9d9d- 30c ?|r")
+    expectEqual(rows[6].amount, "|cff9d9d9d- 1s 20c|r|cff9d9d9d / pt|r")
     rows[6].tooltip(GameTooltip)
     expectContains(GameTooltip.lines[#GameTooltip.lines], "compté sans revente")
-    expectContains(game:dock("professions").total:GetText(), "Commission de l'HV : 5 % déduite")
+    expectContains(game:dock().total:GetText(), "Commission de l'HV : 5 % déduite")
     -- Rentable, composants achetés : la vente nette, puis le gain.
     game:click(view.modes.profit)
     expectEqual(view.countHead:GetText(), "Vente nette")
@@ -795,7 +833,7 @@ local function AuctionCraft(game)
     game:openAuctionHouse("Alliance")
     game:click(game:dock().tabs.buttons.craft)
     game:runTimers()
-    return CraftView(game, "auction")
+    return CraftView(game)
 end
 
 test("les métiers du personnage viennent du livre des sorts, fenêtre fermée ; la récolte n'en fait pas partie", function()

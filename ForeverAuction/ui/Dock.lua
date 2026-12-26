@@ -1,55 +1,100 @@
--- Forever Auction : le volet, posé contre une fenêtre du jeu (hôtel des
--- ventes ; personnage, métiers, donjons aux lots suivants).
+-- Forever Auction : la fenêtre de l'addon. Il n'y en a qu'une à l'écran, avec
+-- tous les onglets (demandé le 26 décembre 2026 : chaque fenêtre du jeu avait
+-- la sienne, et elles se recouvraient).
 --
 -- En haut, un onglet en icône par vue ; au milieu, les lignes de la vue
 -- choisie ; en bas, son total, ses actions, l'hôtel utilisé et l'âge des prix.
--- L'oreille, un bouton à l'icône de l'addon dans la barre de titre de la
--- fenêtre, ouvre et ferme le volet ; l'état et l'onglet sont gardés par
--- fenêtre. Le volet est un cadre à part : aucun cadre de Blizzard n'est
--- modifié ni ancré à lui, et il suit la fenêtre là où le jeu la place. On
--- l'attrape par sa barre de titre (ou un bord) pour le poser ailleurs : sa
--- place est gardée par rapport à la fenêtre, qu'il suit toujours ; Maj+clic
--- sur l'oreille le remet contre elle. Sa taille est la sienne (400 x 600
--- d'office, plus haut si la fenêtre l'est) ; la poignée en bas à droite
--- l'agrandit, un double-clic sur elle rend la taille d'office.
 --
--- Un volet libre (spec.free, ouvert par le bouton de la minimap) n'a pas de
--- fenêtre : il est seul à l'écran, au milieu d'office, à l'échelle de
--- l'interface, sans oreille ; sa place est gardée par rapport à l'écran et
--- Échap le ferme comme une fenêtre du jeu.
+-- Une fenêtre du jeu (hôtel des ventes, métiers, personnage, recherche de
+-- groupe, carte) s'inscrit avec ns.Dock.Create (hosts/*.lua) et prévient quand
+-- elle s'ouvre et se ferme. La fenêtre de l'addon se pose à droite d'elle ;
+-- quand plusieurs sont ouvertes, à droite de celle qui est le plus à droite,
+-- pour n'en recouvrir aucune, et elle suit si on les déplace. Elle s'ouvre avec
+-- les fenêtres du jeu qui la veulent :
+-- l'oreille, un bouton à l'icône de l'addon dans leur barre de titre, l'ouvre
+-- et la ferme, et le choix est gardé par fenêtre. Ce que les fenêtres ouvertes
+-- apportent aux vues (acheter, choisir une recette…) vaut quel que soit
+-- l'endroit où elle est posée.
 --
--- Une fenêtre d'accueil (hosts/*.lua) crée son volet avec ns.Dock.Create et
--- l'attache quand la fenêtre s'ouvre. Une vue (views/*.lua) est une table de
--- ns.Views : { icon, Title(), events, Rows(context), Empty(context),
--- Footer(context) }. Footer renvoie le total, les actions et, à leur gauche,
--- ce qu'elles font : des textes du plus long au plus court, le premier qui
--- tient est affiché. Rows renvoie des lignes au format de Kit. Une vue qui a
--- sa propre mise en page (la poupée de l'équipement) donne Build(parent,
--- context), appelé une fois, et Draw(frame, context) à la place de Rows.
+-- Ouverte par le bouton de la minimap sans fenêtre du jeu à côté, elle est
+-- libre : au milieu de l'écran d'office, à l'échelle de l'interface, et Échap
+-- la ferme comme une fenêtre du jeu.
+--
+-- C'est un cadre à part : aucun cadre de Blizzard n'est modifié ni ancré à lui.
+-- On l'attrape par sa barre de titre (ou un bord) pour le poser ailleurs : sa
+-- place est gardée par rapport à la fenêtre du jeu, qu'il suit toujours ;
+-- Maj+clic sur l'oreille le remet contre elle. Un clic le passe devant les
+-- autres fenêtres. Sa taille est la même partout (400 x 600 d'office, plus
+-- haut si la fenêtre du jeu l'est) ; la poignée en bas à droite l'agrandit, un
+-- double-clic sur elle rend la taille d'office.
+--
+-- Une vue (views/*.lua) est une table de ns.Views : { icon, Title(), events,
+-- Rows(context), Empty(context), Footer(context) }. Footer renvoie le total,
+-- les actions et, à leur gauche, ce qu'elles font : des textes du plus long au
+-- plus court, le premier qui tient est affiché. Rows renvoie des lignes au
+-- format de Kit. Une vue qui a sa propre mise en page (la poupée de
+-- l'équipement) donne Build(parent, context), appelé une fois, et Draw(frame,
+-- context) à la place de Rows.
 local _, ns = ...
 local T = ns.T
 local Kit = ns.Kit
 
 local format = string.format
 
+local VIEWS = { "list", "gear", "craft", "prep", "trends" }   -- les onglets, dans l'ordre
 local WIDTH, GAP = 400, 2
-local HEIGHT = 600          -- hauteur d'office (celle de la fenêtre si elle est plus haute)
+local HEIGHT = 600          -- hauteur d'office (celle de la fenêtre du jeu si elle est plus haute)
 local MIN_WIDTH, MIN_HEIGHT = 360, 540
 local MAX_WIDTH, MAX_HEIGHT = 900, 1200
-local INSIDE_TOP = 28       -- volet dans une fenêtre qui prend l'écran : sous sa barre de titre
+local INSIDE_TOP = 28       -- dans une fenêtre qui prend l'écran : sous sa barre de titre
+local SNAP = 24             -- lâchée à moins que ça de sa place d'office, elle s'y remet
+local FOLLOW = 0.2          -- secondes entre deux vérifications de sa place
 local MAX_ROWS = 60
 local ROWS_TOP = -58        -- première ligne, sous les onglets
-local FOOTER_HEIGHT = 66    -- total, aide de la fenêtre, état
-local FOOTER_SHORT = 46     -- total et état seuls : sans aide de la fenêtre, les lignes descendent
+local FOOTER_HEIGHT = 66    -- total, aide de la fenêtre du jeu, état
+local FOOTER_SHORT = 46     -- total et état seuls : sans aide, les lignes descendent
 local ICON = "Interface\\AddOns\\ForeverAuction\\Icon"
+local NAME = "ForeverAuctionDock"
+-- Couches d'affichage du jeu, de bas en haut.
+local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7,
+    TOOLTIP = 8 }
 
-local docks = {}
-ns.Dock = {}
+-- La fenêtre : panel (son cadre), host (la fenêtre du jeu contre laquelle elle
+-- est, ou nil), pinned (ouverte par la minimap : elle reste sans fenêtre du
+-- jeu), view (l'onglet affiché, s'il n'est pas le dernier choisi).
+local Dock = { context = {} }
+ns.Dock = Dock
 
--- Réglages : ForeverAuctionDB.dock = { hosts = { [fenêtre] = { shown, view,
--- offset = { x, y }, size = { largeur, hauteur } } }, folds = { [clé] =
--- ouvert } } ; offset : coin haut gauche du volet déplacé, par rapport au
--- coin haut droit de la fenêtre ; size : taille choisie à la poignée.
+local hosts, byName = {}, {}   -- fenêtres du jeu inscrites
+local openings = 0             -- numéro de la dernière ouverte
+
+-- Jusqu'à la 1.2.0, chaque fenêtre du jeu avait son volet, avec son onglet, sa
+-- taille et sa place : la fenêtre unique prend l'onglet et la taille de l'hôtel
+-- des ventes d'abord, et repart contre les fenêtres du jeu (les places, choisies
+-- pour des volets séparés et d'une autre taille, la posaient sur l'hôtel).
+local MERGED = 3   -- à augmenter pour repartir une fois des places d'office
+
+local function Merge(db)
+    for _, name in ipairs({ "auction", "professions", "minimap", "character", "groupfinder", "worldmap" }) do
+        local old = db.hosts[name]
+        if old then
+            db.view = db.view or old.view
+            db.size = db.size or old.size
+            old.view, old.size, old.side, old.offset = nil, nil, nil, nil
+        end
+    end
+    if db.hosts.minimap then
+        db.point = db.hosts.minimap.point
+        db.hosts.minimap = nil
+    end
+    db.single = MERGED
+end
+
+-- Réglages : ForeverAuctionDB.dock = { view, size = { largeur, hauteur },
+-- point = { x, y }, hosts = { [fenêtre du jeu] = { shown, offset = { x, y } } },
+-- folds = { [clé] = ouvert } } ; size : taille choisie à la poignée ; point :
+-- coin haut gauche de la fenêtre libre à l'écran ; offset : celui de la fenêtre
+-- déplacée, par rapport au coin haut droit de la fenêtre du jeu.
 local function DB()
     ForeverAuctionDB = ForeverAuctionDB or {}
     local db = ForeverAuctionDB
@@ -63,83 +108,66 @@ local function DB()
             db.panel = nil
         end
     end
+    if db.dock.single ~= MERGED then
+        Merge(db.dock)
+    end
     return db.dock
 end
 
-local function HostSettings(host)
-    local db = DB()
-    db.hosts[host] = db.hosts[host] or {}
-    return db.hosts[host]
+-- ---------------------------------------------------------------------------
+-- Ce que les vues reçoivent
+
+function Dock.context.IsOpen(key, default)
+    local value = DB().folds[key]
+    if value == nil then
+        return default
+    end
+    return value
 end
 
-local Dock = {}
-Dock.__index = Dock
+-- Fixe un pli sans redessiner (une recette dépliée d'office le reste).
+function Dock.context.SetOpen(key, open)
+    DB().folds[key] = open
+end
 
--- Volet de la fenêtre [host]. [spec] :
---   frame()      la fenêtre du jeu, ou nil tant qu'elle n'est pas chargée
---   free         volet libre, sans fenêtre (frame, shown et ear inutiles)
---   views        noms des vues, dans l'ordre des onglets
---   shown        ouvert d'office (sinon fermé tant qu'on ne clique pas l'oreille)
---   ear          { point, x, y } de l'oreille dans la fenêtre
---   context      ce que la fenêtre apporte aux vues (search…)
---   extra()      ligne d'aide de la fenêtre au-dessus de l'état : { text, tip }, ou nil
---   actions()    actions de la fenêtre dans le pied : { { icon, tip, onClick } }
-function ns.Dock.Create(host, spec)
-    local dock = setmetatable({ host = host, spec = spec }, Dock)
-    dock.context = spec.context or {}
-    dock.context.host = host
-    dock.context.IsOpen = function(key, default)
-        local value = DB().folds[key]
-        if value == nil then
-            return default
+function Dock.context.ToggleFold(key, open)
+    DB().folds[key] = not open
+    Dock:Refresh()
+end
+
+Dock.Refresh = ns.Once(function() Dock:Draw() end)
+
+-- Une vue qui change son propre état (mode, fabrications) redessine toute la
+-- fenêtre, pied compris.
+function Dock.context.Refresh()
+    Dock:Refresh()
+end
+
+-- Ce que les fenêtres du jeu ouvertes apportent aux vues (leurs noms sont
+-- différents d'une fenêtre à l'autre) ; rien de celles qui sont fermées.
+local function Gather()
+    for _, host in ipairs(hosts) do
+        for key, value in pairs(host.spec.context or {}) do
+            Dock.context[key] = host.open and value or nil
         end
-        return value
     end
-    -- Fixe un pli sans redessiner (une recette dépliée d'office le reste).
-    dock.context.SetOpen = function(key, open)
-        DB().folds[key] = open
-    end
-    dock.context.ToggleFold = function(key, open)
-        DB().folds[key] = not open
-        dock:Refresh()
-    end
-    dock.Refresh = ns.Once(function() dock:Draw() end)
-    -- Une vue qui change son propre état (mode, fabrications) redessine tout
-    -- le volet, pied compris.
-    dock.context.Refresh = function() dock:Refresh() end
-    docks[host] = dock
-    return dock
 end
 
-function ns.Dock.Get(host)
-    return docks[host]
-end
+-- ---------------------------------------------------------------------------
+-- La fenêtre
 
-function Dock:Settings()
-    return HostSettings(self.host)
-end
-
-function Dock:IsWanted()
-    local shown = self:Settings().shown
-    if shown == nil then
-        return self.spec.shown == true
-    end
-    return shown
-end
-
+-- Onglet affiché : celui de la fenêtre du jeu qui vient de s'ouvrir, sinon le
+-- dernier choisi.
 function Dock:View()
-    local name = self:Settings().view
-    for _, candidate in ipairs(self.spec.views) do
-        if candidate == name then
-            return name, ns.Views[name]
-        end
+    local name = self.view or DB().view
+    if not (name and ns.Views[name]) then
+        name = VIEWS[1]
     end
-    name = self.spec.views[1]
     return name, ns.Views[name]
 end
 
-function Dock:Build(frame)
-    local panel = CreateFrame("Frame", "ForeverAuctionDock_" .. self.host, UIParent, "BasicFrameTemplateWithInset")
+function Dock:Build()
+    local panel = CreateFrame("Frame", NAME, UIParent, "BasicFrameTemplateWithInset")
     panel:SetSize(WIDTH, HEIGHT)
     -- Largeur de départ des vues : leurs listes suivent ensuite celle du volet.
     panel.width = WIDTH
@@ -151,16 +179,20 @@ function Dock:Build(frame)
     title:SetPoint("TOP", panel, "TOP", 0, -5)
     title:SetText("Forever Auction")
     if panel.CloseButton then
-        panel.CloseButton:HookScript("OnClick", function() self:Settings().shown = false end)
+        panel.CloseButton:HookScript("OnClick", function() self:Leave() end)
     end
     -- On l'attrape là où il n'y a pas de bouton (barre de titre, bords).
     panel:SetMovable(true)
     panel:SetClampedToScreen(true)
     panel:RegisterForDrag("LeftButton")
-    panel:SetScript("OnDragStart", function() panel:StartMoving() end)
+    panel:SetScript("OnDragStart", function()
+        self.moving = true
+        panel:StartMoving()
+    end)
     panel:SetScript("OnDragStop", function()
         panel:StopMovingOrSizing()
-        self:SaveOffset()
+        self.moving = nil
+        self:SavePlace()
     end)
     -- La poignée en bas à droite l'agrandit en suivant la souris depuis le
     -- point cliqué (pas StartSizing du jeu : le volet a l'échelle de la
@@ -197,7 +229,7 @@ function Dock:Build(frame)
     end)
 
     local tabs = {}
-    for _, name in ipairs(self.spec.views) do
+    for _, name in ipairs(VIEWS) do
         local view = ns.Views[name]
         tabs[#tabs + 1] = { name = name, icon = view.icon, title = view.Title }
     end
@@ -241,38 +273,158 @@ function Dock:Build(frame)
     self.note = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     self.note:SetJustifyH("RIGHT")
     self.panel = panel
+    -- Un clic la passe devant les autres fenêtres, comme celles du jeu.
+    panel:SetToplevel(true)
+    local since = 0
+    panel:SetScript("OnUpdate", function(_, elapsed)
+        since = since + elapsed
+        if since >= FOLLOW then
+            since = 0
+            self:Follow()
+        end
+    end)
+    -- Fermée, y compris par Échap (pas cachée avec toute l'interface).
+    panel:HookScript("OnHide", function()
+        if not panel:IsShown() then
+            self:Forget()
+        end
+    end)
+end
 
-    if self.spec.free then
-        -- Seul à l'écran : Échap le ferme, un clic le passe devant les fenêtres du jeu.
-        tinsert(UISpecialFrames, panel:GetName())
-        panel:SetToplevel(true)
+function Dock:IsShown()
+    return self.panel ~= nil and self.panel:IsShown()
+end
+
+-- La fenêtre du jeu [host] compte pour la place : ouverte, qu'elle ouvre ou non
+-- celle de l'addon d'office (sinon elle serait recouverte). La carte, qui prend
+-- l'écran, ne compte que si le joueur l'y a appelée.
+local function Counts(host)
+    return host.open and (not host.spec.apart or host:IsWanted())
+end
+
+-- Une fenêtre du jeu qui la veut est ouverte.
+local function AnyWanted()
+    for _, host in ipairs(hosts) do
+        if host.open and host:IsWanted() then
+            return true
+        end
+    end
+    return false
+end
+
+-- Bord d'un cadre en pixels de l'écran ; nil si on ne le lit pas.
+local function Edge(frame, side)
+    local at, scale = frame[side](frame), frame:GetEffectiveScale()
+    return type(at) == "number" and type(scale) == "number" and at * scale or nil
+end
+
+-- La fenêtre du jeu contre laquelle se poser : la plus à droite de l'écran ;
+-- sans leurs places, la dernière ouverte.
+local function BestHost()
+    local best, bestRight
+    for _, host in ipairs(hosts) do
+        if Counts(host) then
+            local right = Edge(host.frame, "GetRight") or 0
+            if not best or right > bestRight or (right == bestRight and host.opening > best.opening) then
+                best, bestRight = host, right
+            end
+        end
+    end
+    return best
+end
+
+-- L'ouvre (ou la garde ouverte) à sa place, devant.
+function Dock:Open()
+    if not self.panel then
+        self:Build()
+    end
+    self.panel:Show()
+    self.host = BestHost()
+    self:Place()
+    self:ToFront()
+    self:Draw()
+    self:Settle()
+end
+
+-- Le jeu place ses fenêtres après avoir dit qu'elles s'ouvrent, et déplace
+-- celles qui le sont déjà : à l'image suivante, elle se pose pour de bon.
+Dock.Settle = ns.Once(function()
+    if Dock:IsShown() and not Dock.moving then
+        local host = BestHost()
+        if host ~= Dock.host then
+            Dock.host = host
+            Dock:ToFront()
+        end
+        Dock:Place()
+    end
+end)
+
+-- Les fenêtres du jeu bougent sans prévenir (déplacées par le joueur ou par un
+-- autre addon) : si la plus à droite n'est plus la même, ou si la place
+-- d'office a changé de côté, elle se repose. Rien à faire sinon : ancrée à la
+-- fenêtre du jeu, elle la suit.
+function Dock:Follow()
+    if not self:IsShown() or self.moving or self.sizing then
         return
     end
-
-    -- L'oreille, dans la barre de titre de la fenêtre du jeu (posée par PlaceEar).
-    local ear = CreateFrame("Button", nil, frame)
-    ear:SetSize(20, 20)
-    ear.texture = ear:CreateTexture(nil, "ARTWORK")
-    ear.texture:SetAllPoints()
-    ear.texture:SetTexture(ICON)
-    ear:SetHighlightTexture(ICON, "ADD")
-    ear:SetScript("OnClick", function()
-        if IsShiftKeyDown and IsShiftKeyDown() then
-            return self:ResetPlace()
-        end
-        self:Toggle()
-    end)
-    ear:SetScript("OnEnter", function(button)
-        Kit.ShowTip(button, T("Forever Auction : ouvrir ou fermer le volet", "Forever Auction: open or close the panel",
-            "Forever Auction: Seitenleiste öffnen oder schließen", "Forever Auction: abrir o cerrar el panel",
-            "Forever Auction: abrir ou fechar o painel", "Forever Auction: apri o chiudi il pannello")
-            .. "\n" .. ns.GREY .. T("Maj+clic : le remettre contre la fenêtre", "Shift+click: put it back beside the window",
-            "Umschalt+Klick: wieder neben das Fenster setzen", "Mayús+clic: volver a ponerlo junto a la ventana",
-            "Shift+clique: recolocá-lo ao lado da janela", "Maiusc+clic: rimetterlo accanto alla finestra") .. "|r")
-    end)
-    ear:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    self.ear = ear
+    local host = BestHost()
+    if host ~= self.host then
+        self.host = host
+        self:Place()
+        self:ToFront()
+        self:Draw()
+    elseif host and not host:Settings().offset and self:Home() ~= self.placed then
+        self:Place()
+    end
 end
+
+function Dock:Forget()
+    self.view, self.pinned, self.moving = nil, nil, nil
+end
+
+function Dock:Close()
+    self.panel:Hide()
+    self:Forget()
+end
+
+-- Fermée par le joueur (croix, oreille) : elle ne s'ouvrira plus avec la
+-- fenêtre du jeu à côté de laquelle elle était.
+function Dock:Leave()
+    if self.host then
+        self.host:Settings().shown = false
+    end
+    self:Close()
+end
+
+-- Bouton de la minimap : l'ouvre partout, ou la ferme. Fermée à chaque
+-- connexion, comme les fenêtres du jeu.
+function Dock:Toggle()
+    if self:IsShown() then
+        return self:Close()
+    end
+    self.pinned = true
+    self:Open()
+end
+
+-- Un onglet choisi par le joueur : il est gardé.
+function Dock:Select(name)
+    DB().view = name
+    self.view = name
+    self.list.offset = 0
+    self:Draw()
+end
+
+-- Montre l'onglet [name] si elle est ouverte, sans changer celui qui est gardé.
+function Dock:Bring(name)
+    if self:IsShown() and self:View() ~= name then
+        self.view = name
+        self.list.offset = 0
+    end
+    self:Refresh()
+end
+
+-- ---------------------------------------------------------------------------
+-- Les fenêtres du jeu et leur oreille
 
 -- Bouton de la barre de titre à gauche duquel va l'oreille, et la croix :
 -- celle de la fenêtre, sinon celle de son cadre (la carte du monde la met
@@ -302,10 +454,153 @@ local function TitleButtons(frame)
     end
 end
 
+local Host = {}
+Host.__index = Host
+
+-- Inscrit la fenêtre du jeu [name]. [spec] :
+--   frame()      la fenêtre du jeu, ou nil tant qu'elle n'est pas chargée
+--   home         l'onglet montré quand elle s'ouvre ; nil : il ne change pas
+--   shown        ouvre la fenêtre de l'addon d'office (sinon, son oreille le fait)
+--   apart        prend l'écran (la carte) : ne compte pour la place que si elle la veut
+--   ear          { point, x, y } de l'oreille dans la fenêtre du jeu
+--   gap(frame, panel)  ce qui dépasse à droite d'elle, en unités du panneau
+--   context      ce qu'elle apporte aux vues (search…)
+--   extra()      sa ligne d'aide au-dessus de l'état : { text, tip }, ou nil
+--   actions()    ses actions dans le pied : { { icon, tip, onClick } }
+function Dock.Create(name, spec)
+    local host = setmetatable({ name = name, spec = spec, open = false, opening = 0 }, Host)
+    hosts[#hosts + 1] = host
+    byName[name] = host
+    return host
+end
+
+function Dock.Get(name)
+    return byName[name]
+end
+
+function Host:Settings()
+    local db = DB()
+    db.hosts[self.name] = db.hosts[self.name] or {}
+    return db.hosts[self.name]
+end
+
+function Host:IsWanted()
+    local shown = self:Settings().shown
+    if shown == nil then
+        return self.spec.shown == true
+    end
+    return shown
+end
+
+-- La fenêtre de l'addon vient contre celle-ci, sur son onglet.
+function Host:Call()
+    if self.spec.home then
+        Dock.view = self.spec.home
+    end
+    Dock:Open()
+end
+
+-- La fenêtre du jeu s'ouvre : l'oreille, et la fenêtre de l'addon si elle la
+-- veut. Renvoie faux tant que la fenêtre du jeu n'est pas chargée.
+function Host:Attach()
+    local frame = self.spec.frame()
+    if not frame then
+        return false
+    end
+    local arriving = not self.open
+    self.frame, self.open = frame, true
+    if not self.ear then
+        self:BuildEar()
+    end
+    self:PlaceEar()
+    self.ear:Show()
+    if arriving then
+        openings = openings + 1
+        self.opening = openings
+        if self:IsWanted() then
+            self:Call()
+        elseif Dock:IsShown() then
+            Dock:Draw()
+            Dock:Settle()   -- à droite de celle-ci aussi
+        end
+    end
+    return true
+end
+
+-- La fenêtre du jeu se ferme : celle de l'addon va contre une autre qui est
+-- ouverte, redevient libre si la minimap l'a ouverte, ou se ferme avec la
+-- dernière qui la voulait.
+function Host:Detach()
+    self.open = false
+    if not Dock:IsShown() then
+        return
+    end
+    if not Dock.pinned and not AnyWanted() then
+        return Dock:Close()
+    end
+    if Dock.host == self then
+        Dock.host = BestHost()
+        Dock:Place()
+        Dock:ToFront()
+    end
+    Dock:Draw()
+end
+
+-- L'oreille : ferme la fenêtre de l'addon, ou l'amène ici.
+function Host:Toggle()
+    local settings = self:Settings()
+    -- Fenêtre du jeu pas encore ouverte : le choix vaudra à sa prochaine ouverture.
+    if not self.open then
+        settings.shown = not self:IsWanted()
+        return
+    end
+    if Dock:IsShown() and self:IsWanted() then
+        -- Seul le choix de cette fenêtre du jeu change, pas celui d'une autre ouverte.
+        settings.shown = false
+        Dock:Close()
+    else
+        settings.shown = true
+        self:Call()
+    end
+end
+
+-- Maj+clic sur l'oreille : de nouveau contre la fenêtre du jeu.
+function Host:ResetPlace()
+    self:Settings().offset = nil
+    if Dock:IsShown() then
+        Dock:Place()
+    end
+end
+
+function Host:BuildEar()
+    local ear = CreateFrame("Button", nil, self.frame)
+    ear:SetSize(20, 20)
+    ear.texture = ear:CreateTexture(nil, "ARTWORK")
+    ear.texture:SetAllPoints()
+    ear.texture:SetTexture(ICON)
+    ear:SetHighlightTexture(ICON, "ADD")
+    ear:SetScript("OnClick", function()
+        if IsShiftKeyDown and IsShiftKeyDown() then
+            return self:ResetPlace()
+        end
+        self:Toggle()
+    end)
+    ear:SetScript("OnEnter", function(button)
+        Kit.ShowTip(button, T("Forever Auction : ouvrir ou fermer le volet", "Forever Auction: open or close the panel",
+            "Forever Auction: Seitenleiste öffnen oder schließen", "Forever Auction: abrir o cerrar el panel",
+            "Forever Auction: abrir ou fechar o painel", "Forever Auction: apri o chiudi il pannello")
+            .. "\n" .. ns.GREY .. T("Maj+clic : le remettre contre la fenêtre", "Shift+click: put it back beside the window",
+            "Umschalt+Klick: wieder neben das Fenster setzen", "Mayús+clic: volver a ponerlo junto a la ventana",
+            "Shift+clique: recolocá-lo ao lado da janela", "Maiusc+clic: rimetterlo accanto alla finestra") .. "|r")
+    end)
+    ear:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.ear = ear
+end
+
 -- Pose l'oreille, au-dessus des boutons de la barre de titre (sous le cadre
 -- de la carte, elle se voyait sans recevoir les clics). Refait à chaque
 -- ouverture : la carte change de cadre en changeant de taille.
-function Dock:PlaceEar()
+function Host:PlaceEar()
     local frame, ear = self.frame, self.ear
     ear:ClearAllPoints()
     local point = self.spec.ear
@@ -322,59 +617,119 @@ function Dock:PlaceEar()
     end
 end
 
--- Taille du volet : celle choisie à la poignée, sinon 400 de large et 600
--- de haut, ou la hauteur de la fenêtre si elle est plus haute (le volet a
--- l'échelle de la fenêtre : mêmes unités).
+-- ---------------------------------------------------------------------------
+-- Place et taille
+
+-- Taille : celle choisie à la poignée, sinon 400 de large et 600 de haut, ou
+-- la hauteur de la fenêtre du jeu si elle est plus haute (même échelle, donc
+-- mêmes unités).
 function Dock:Size()
-    local size = self:Settings().size
+    local size = DB().size
     if size then
         return size[1], size[2]
     end
-    local height = self.frame and self.frame:GetHeight()
+    local height = self.host and self.host.frame:GetHeight()
     return WIDTH, math.max(HEIGHT, type(height) == "number" and height or 0)
 end
 
--- Pose le volet : là où le joueur l'a déplacé, sinon contre le bord droit de
--- la fenêtre (le gauche quand l'écran n'a plus de place à droite), en haut
--- aligné sur elle. Même échelle et même couche que la fenêtre.
+-- Libre, elle est de celles qu'Échap ferme ; contre une fenêtre du jeu, elle
+-- se ferme avec elle.
+local function SetEscape(on)
+    for i = #UISpecialFrames, 1, -1 do
+        if UISpecialFrames[i] == NAME then
+            if on then
+                return
+            end
+            table.remove(UISpecialFrames, i)
+        end
+    end
+    if on then
+        tinsert(UISpecialFrames, NAME)
+    end
+end
+
+-- Devant les fenêtres du jeu ouvertes : dans la plus haute de leurs couches,
+-- au-dessus d'elles et de leur cadre (la carte agrandie la recouvrirait).
+-- Seulement quand elle arrive : ensuite, la fenêtre cliquée passe devant.
+function Dock:ToFront()
+    local strata, level = "MEDIUM", 1
+    for _, host in ipairs(hosts) do
+        if host.open then
+            local own = host.frame:GetFrameStrata()
+            if (STRATA[own] or 0) > STRATA[strata] then
+                strata = own
+            end
+            local _, close = TitleButtons(host.frame)
+            level = math.max(level, Level(host.frame), Level(close))
+        end
+    end
+    self.panel:SetFrameStrata(strata)
+    self.panel:SetFrameLevel(math.min(9000, level + 10))
+    self.panel:Raise()
+end
+
+-- Décalage d'office à droite de la fenêtre du jeu (les onglets des métiers).
+local function Gap(host, panel)
+    return GAP + (host.spec.gap and host.spec.gap(host.frame, panel) or 0)
+end
+
+-- Côté d'office contre la fenêtre du jeu [host], pour une largeur [width] : à
+-- droite ("right") ; quand l'écran n'y a plus de place, à gauche ("left"), sauf
+-- sur une autre fenêtre ouverte : alors au bord droit de l'écran, par-dessus
+-- [host] le moins possible ("over") ; sans place à gauche non plus (carte
+-- agrandie), dans la fenêtre ("inside").
+local function Side(host, width)
+    local right, left, screen = Edge(host.frame, "GetRight"), Edge(host.frame, "GetLeft"), Edge(UIParent, "GetRight")
+    if not (right and screen) then
+        return "right"
+    end
+    local scale = host.frame:GetEffectiveScale()
+    local room = width * scale
+    if right + Gap(host, Dock.panel) * scale + room <= screen then
+        return "right"
+    end
+    for _, other in ipairs(hosts) do
+        if other ~= host and Counts(other) then
+            local edge = Edge(other.frame, "GetRight")
+            if not left or not edge or edge > left - room then
+                return "over"
+            end
+        end
+    end
+    return left and left < room and "inside" or "left"
+end
+
+-- Sa place d'office, en un texte : elle a changé quand le texte change.
+function Dock:Home()
+    local width = self:Size()
+    return format("%s %d", Side(self.host, width), Gap(self.host, self.panel) + 0.5)
+end
+
+-- La pose : là où le joueur l'a déplacée, sinon contre le bord droit de la
+-- fenêtre du jeu (ou l'autre, voir Side), en haut alignée sur elle, à la même
+-- échelle.
 function Dock:Place()
-    if self.spec.free then
+    local host, panel = self.host, self.panel
+    SetEscape(host == nil)
+    if not host then
         return self:PlaceFree()
     end
-    local frame, panel = self.frame, self.panel
+    local frame = host.frame
     local parentScale = UIParent:GetEffectiveScale()
     local frameScale = frame:GetEffectiveScale()
     if parentScale and frameScale and parentScale > 0 then
         panel:SetScale(frameScale / parentScale)
     end
-    local strata = frame:GetFrameStrata()
-    if strata then
-        panel:SetFrameStrata(strata)
-    end
-    -- Au-dessus de la fenêtre et de son cadre (la carte agrandie le recouvrirait).
-    local _, close = TitleButtons(frame)
-    panel:SetFrameLevel(math.min(9000, math.max(Level(frame), Level(close)) + 10))
     panel:ClearAllPoints()
     local width, height = self:Size()
     panel:SetSize(width, height)
-    local offset = self:Settings().offset
+    local offset = host:Settings().offset
     if offset then
         panel:SetPoint("TOPLEFT", frame, "TOPRIGHT", offset[1], offset[2])
-        self.side = "moved"
         return
     end
-    local side = "right"
-    local right, screen = frame:GetRight(), UIParent:GetRight()
-    if right and screen and frameScale and parentScale
-        and right * frameScale + width * frameScale > screen * parentScale then
-        side = "left"
-    end
-    -- Pas de place à gauche non plus (carte agrandie) : dans la fenêtre, contre son bord droit.
-    local left = frame:GetLeft()
-    if side == "left" and left and frameScale and left * frameScale < width * frameScale then
-        side = "inside"
-    end
-    local gap = GAP + (self.spec.gap and self.spec.gap(frame, panel) or 0)
+    self.placed = self:Home()
+    local side = Side(host, width)
     if side == "inside" then
         panel:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -GAP, -INSIDE_TOP)
         local frameHeight = frame:GetHeight()
@@ -383,26 +738,26 @@ function Dock:Place()
         end
     elseif side == "left" then
         panel:SetPoint("TOPRIGHT", frame, "TOPLEFT", -GAP, 0)
+    elseif side == "over" then
+        -- Le jeu la garde dans l'écran (SetClampedToScreen) ; la croix de la fenêtre reste libre.
+        panel:SetPoint("TOPLEFT", frame, "TOPRIGHT", Gap(host, panel), -INSIDE_TOP)
     else
-        panel:SetPoint("TOPLEFT", frame, "TOPRIGHT", gap, 0)
+        panel:SetPoint("TOPLEFT", frame, "TOPRIGHT", Gap(host, panel), 0)
     end
-    self.side = side
 end
 
--- Volet libre : là où le joueur l'a posé (coin haut gauche, en unités de
+-- Libre : là où le joueur l'a posée (coin haut gauche, en unités de
 -- l'interface), sinon au milieu de l'écran.
 function Dock:PlaceFree()
     local panel = self.panel
     panel:SetScale(1)
     panel:ClearAllPoints()
     panel:SetSize(self:Size())
-    local point = self:Settings().point
+    local point = DB().point
     if point then
         panel:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", point[1], point[2])
-        self.side = "moved"
     else
         panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        self.side = "center"
     end
 end
 
@@ -454,119 +809,61 @@ function Dock:EndResize()
     self:SaveSize()
 end
 
--- La poignée relâchée : la taille est gardée pour cette fenêtre.
+-- La poignée relâchée : la taille est gardée.
 function Dock:SaveSize()
     local width, height = self.panel:GetWidth(), self.panel:GetHeight()
     if type(width) == "number" and type(height) == "number" and width > 0 and height > 0 then
-        self:Settings().size = { math.floor(width + 0.5), math.floor(height + 0.5) }
+        DB().size = { math.floor(width + 0.5), math.floor(height + 0.5) }
     end
-    if self:HasPlace() then
-        self:Place()
-    end
-    self:Draw()
-end
-
--- Le volet a de quoi se poser : sa fenêtre, ou l'écran pour un volet libre.
-function Dock:HasPlace()
-    return self.panel ~= nil and (self.frame ~= nil or self.spec.free == true)
-end
-
--- Double-clic sur la poignée : la taille d'office.
-function Dock:ResetSize()
-    self:Settings().size = nil
-    if self:HasPlace() then
-        self:Place()
-        self:Draw()
-    end
-end
-
--- La fenêtre du jeu s'ouvre : l'oreille, et le volet s'il est voulu.
--- Renvoie faux tant que la fenêtre n'est pas chargée.
-function Dock:Attach()
-    local frame = self.spec.frame()
-    if not frame then
-        return false
-    end
-    self.frame = frame
-    if not self.panel then
-        self:Build(frame)
-    end
-    self:PlaceEar()
-    self.ear:Show()
-    if self:IsWanted() then
-        self.panel:Show()
-        self:Place()
-        self:Draw()
-    end
-    return true
-end
-
-function Dock:Detach()
-    if self.panel then
-        self.panel:Hide()
-    end
-end
-
-function Dock:IsShown()
-    return self.panel ~= nil and self.panel:IsShown()
-end
-
-function Dock:Toggle()
-    if self.spec.free then
-        return self:ToggleFree()
-    end
-    local settings = self:Settings()
-    -- Fenêtre pas encore ouverte : le choix vaudra à sa prochaine ouverture.
-    if not (self.panel and self.frame and self.frame:IsShown()) then
-        settings.shown = not self:IsWanted()
-        return
-    end
-    if self:IsShown() then
-        settings.shown = false
-        self.panel:Hide()
-    else
-        settings.shown = true
-        self.panel:Show()
-        self:Place()
-        self:Draw()
-    end
-end
-
--- Volet libre : il s'ouvre devant les fenêtres du jeu, ou se ferme. Fermé à
--- chaque connexion, comme les fenêtres du jeu.
-function Dock:ToggleFree()
-    if self:IsShown() then
-        self.panel:Hide()
-        return
-    end
-    if not self.panel then
-        self:Build(nil)
-    end
-    self.panel:Show()
-    self.panel:Raise()
     self:Place()
     self:Draw()
 end
 
-function Dock:Select(name)
-    self:Settings().view = name
-    self.list.offset = 0
+-- Double-clic sur la poignée : la taille d'office.
+function Dock:ResetSize()
+    DB().size = nil
+    self:Place()
     self:Draw()
 end
 
--- Le volet vient d'être posé à la souris : sa place est gardée par rapport
--- au coin haut droit de la fenêtre, pour qu'il la suive.
-function Dock:SaveOffset()
-    if self.spec.free then
-        return self:SaveFreePoint()
+-- Sa place d'office, comme un décalage gardé (son coin haut gauche par rapport
+-- au coin haut droit de la fenêtre du jeu, à la même échelle).
+local function HomeOffset(host, panel, width)
+    local side = Side(host, width)
+    if side == "inside" then
+        return -GAP - width, -INSIDE_TOP
+    elseif side == "left" then
+        local frameWidth = host.frame:GetWidth()
+        return type(frameWidth) == "number" and -frameWidth - GAP - width or nil, 0
+    elseif side == "over" then
+        return nil
     end
-    local frame, panel = self.frame, self.panel
-    local frameScale, scale = frame:GetEffectiveScale(), panel:GetEffectiveScale()
-    local left, top, right, frameTop = panel:GetLeft(), panel:GetTop(), frame:GetRight(), frame:GetTop()
-    if not (frameScale and scale and scale > 0 and left and top and right and frameTop) then
+    return Gap(host, panel), 0
+end
+
+-- Elle vient d'être posée à la souris : sa place est gardée par rapport au
+-- coin haut droit de la fenêtre du jeu, pour qu'elle la suive ; libre, son
+-- coin haut gauche à l'écran (elle est à l'échelle de l'interface).
+function Dock:SavePlace()
+    local panel, host = self.panel, self.host
+    local left, top, scale = panel:GetLeft(), panel:GetTop(), panel:GetEffectiveScale()
+    if type(left) ~= "number" or type(top) ~= "number" then
         return
     end
-    self:Settings().offset = { (left * scale - right * frameScale) / scale, (top * scale - frameTop * frameScale) / scale }
+    if not host then
+        DB().point = { math.floor(left + 0.5), math.floor(top + 0.5) }
+    else
+        local frame = host.frame
+        local frameScale, right, frameTop = frame:GetEffectiveScale(), frame:GetRight(), frame:GetTop()
+        if not (frameScale and scale and scale > 0 and right and frameTop) then
+            return
+        end
+        local x, y = (left * scale - right * frameScale) / scale, (top * scale - frameTop * frameScale) / scale
+        -- Lâchée tout près de sa place d'office : bien calée contre la fenêtre.
+        local homeX, homeY = HomeOffset(host, panel, (self:Size()))
+        local home = homeX and math.abs(x - homeX) <= SNAP and math.abs(y - homeY) <= SNAP
+        host:Settings().offset = not home and { x, y } or nil
+    end
     -- Le jeu ne garde pas la place lui-même : c'est la nôtre qui compte.
     if panel.SetUserPlaced then
         panel:SetUserPlaced(false)
@@ -574,29 +871,20 @@ function Dock:SaveOffset()
     self:Place()
 end
 
--- Volet libre posé à la souris : son coin haut gauche est gardé (il est à
--- l'échelle de l'interface, ses unités sont celles de l'écran de l'interface).
-function Dock:SaveFreePoint()
-    local panel = self.panel
-    local left, top = panel:GetLeft(), panel:GetTop()
-    if type(left) == "number" and type(top) == "number" then
-        self:Settings().point = { math.floor(left + 0.5), math.floor(top + 0.5) }
-    end
-    if panel.SetUserPlaced then
-        panel:SetUserPlaced(false)
-    end
-    self:Place()
-end
-
--- Maj+clic sur l'oreille : le volet revient contre la fenêtre (au milieu
--- de l'écran pour un volet libre).
+-- Maj+clic sur le bouton de la minimap : de nouveau au milieu de l'écran, ou
+-- contre la fenêtre du jeu à côté de laquelle elle est.
 function Dock:ResetPlace()
-    local settings = self:Settings()
-    settings.offset, settings.point = nil, nil
-    if self:HasPlace() then
+    DB().point = nil
+    if self:IsShown() then
+        if self.host then
+            self.host:Settings().offset = nil
+        end
         self:Place()
     end
 end
+
+-- ---------------------------------------------------------------------------
+-- Dessin
 
 local function SetActions(buttons, actions)
     for i, button in ipairs(buttons) do
@@ -665,16 +953,25 @@ function Dock:Draw()
     if not self:IsShown() then
         return
     end
+    Gather()
     local name, view = self:View()
     self.tabs:Select(name)
-    -- Ce qui dépasse de la fenêtre (onglets des métiers) se place après son
-    -- ouverture ; pas pendant qu'on agrandit le volet.
-    if self.spec.gap and not self.sizing then
+    -- Ce qui dépasse de la fenêtre du jeu (onglets des métiers) se place après
+    -- son ouverture ; pas pendant qu'on agrandit ou qu'on déplace la nôtre.
+    if self.host and self.host.spec.gap and not self.sizing and not self.moving then
         self:Place()
     end
-    -- La ligne d'aide de la fenêtre (vente à l'hôtel) ; sans elle, le pied
-    -- est plus bas et les lignes de la vue prennent sa place.
-    local extra = self.spec.extra and self.spec.extra()
+    -- L'aide et les actions des fenêtres du jeu ouvertes (vente et relevé à
+    -- l'hôtel) ; sans aide, le pied est plus bas et les lignes prennent sa place.
+    local extra, all = nil, {}
+    for _, host in ipairs(hosts) do
+        if host.open then
+            extra = extra or (host.spec.extra and host.spec.extra())
+            for _, action in ipairs(host.spec.actions and host.spec.actions() or {}) do
+                all[#all + 1] = action
+            end
+        end
+    end
     local footer = extra and extra.text and extra.text ~= "" and FOOTER_HEIGHT or FOOTER_SHORT
     self.footer = footer
     self.content:SetPoint("BOTTOMRIGHT", self.panel, "BOTTOMRIGHT", -12, footer)
@@ -698,10 +995,6 @@ function Dock:Draw()
         total, actions, notes = view.Footer(self.context)
     end
     self.total:SetText(total or "")
-    local all = {}
-    for _, action in ipairs(self.spec.actions and self.spec.actions() or {}) do
-        all[#all + 1] = action
-    end
     for _, action in ipairs(actions or {}) do
         all[#all + 1] = action
     end
@@ -714,17 +1007,15 @@ function Dock:Draw()
     self:SetNote(notes, math.min(#all, #self.footerActions))
 end
 
--- Redessine les volets ouverts dont la vue écoute [event].
+-- Redessine la fenêtre si la vue affichée écoute [event].
 local function Changed(event)
-    for _, dock in pairs(docks) do
-        if dock:IsShown() then
-            local _, view = dock:View()
-            for _, wanted in ipairs(view.events or {}) do
-                if wanted == event then
-                    dock:Refresh()
-                    break
-                end
-            end
+    if not Dock:IsShown() then
+        return
+    end
+    local _, view = Dock:View()
+    for _, wanted in ipairs(view.events or {}) do
+        if wanted == event then
+            return Dock:Refresh()
         end
     end
 end
@@ -735,19 +1026,4 @@ for _, event in ipairs({ "LIST_CHANGED", "PRICES_CHANGED", "INVENTORY_CHANGED", 
 end
 
 -- Un nom ou une icône d'objet arrive du serveur du jeu.
-ns.On("GET_ITEM_INFO_RECEIVED", function()
-    for _, dock in pairs(docks) do
-        if dock:IsShown() then
-            dock:Refresh()
-        end
-    end
-end)
-
--- Tous les volets ouverts se redessinent (aide à la vente, relevé…).
-function ns.RefreshDocks()
-    for _, dock in pairs(docks) do
-        if dock:IsShown() then
-            dock:Refresh()
-        end
-    end
-end
+ns.On("GET_ITEM_INFO_RECEIVED", function() Dock:Refresh() end)

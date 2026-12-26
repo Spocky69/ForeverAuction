@@ -1,5 +1,18 @@
 # Forever Auction
 
+## 1.3.0 (26 December 2026)
+
+A /reload is enough after updating.
+
+- One window at a time: Forever Auction keeps a single window with all its tabs, to the right of the game windows that are open (auction house, professions...) without covering them, even when they move, instead of one panel per game window. Its size and last tab are the same everywhere; its place is still kept per game window. After updating, it starts flush against each game window; dropped close to that spot, it snaps back to it.
+- Click the window to bring it in front of the others.
+- Auction house: clicking a reagent of a recipe, or an item of the List or Dungeon / Raid views, opens Blizzard's buy screen with the quantity you are missing (you have 6 and need 18: 12). Each further click adds the quantity needed once more (12, then 30). Nothing is bought until you click Buy. Items sold one by one, such as gear, are still searched.
+- Professions: clicking a recipe always selects it, at once, in the game's professions window too when it is open (also next to the auction house), and shows its reagents; the arrow on the left folds it. If the game's filter or search hides that recipe, they are cleared. Clicking a recipe in the game's window shows it in the Professions tab.
+- Item details (the game's tooltip) show only while you hold Shift over an item of the window, so that they no longer cover what is next to it.
+- Item tooltip: an item bound to you keeps its auction house price, without the gain or loss, since it can no longer be sold.
+- Professions, Cost with resale: recipes that earn gold come first, the biggest gain on top; then those that cost gold, now shown per skill point, the cheapest on top.
+- Professions: shorter explanations of the four modes.
+
 ## 1.2.0 (23 December 2026)
 
 Restart the game after updating: a /reload is not enough for this version (it adds files).

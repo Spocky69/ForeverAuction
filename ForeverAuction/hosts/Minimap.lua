@@ -1,7 +1,6 @@
--- Forever Auction : le bouton de la minimap. Un clic ouvre ou ferme, partout,
--- un volet libre aux onglets du volet de l'hôtel des ventes (Liste,
--- Équipement, Métiers, Donjon / Raid, Tendances). Loin de l'hôtel des
--- ventes, cliquer un objet ne le cherche pas et le relevé complet n'est pas
+-- Forever Auction : le bouton de la minimap. Un clic ouvre ou ferme partout la
+-- fenêtre de l'addon, même sans fenêtre du jeu. Loin de l'hôtel des ventes,
+-- cliquer un objet ne le propose pas à l'achat et le relevé complet n'est pas
 -- là : ils demandent la fenêtre de l'hôtel.
 --
 -- Le bouton a la forme de ceux de la minimap du jeu (bordure ronde, fond
@@ -22,12 +21,6 @@ local OUTSIDE = 5      -- le centre du bouton, au-delà du bord de la minimap
 local MINIMAP_SIZE = 140
 
 local button
-
-local dock = ns.Dock.Create("minimap", {
-    free = true,
-    -- Les onglets de l'hôtel des ventes, dans le même ordre.
-    views = ns.Dock.Get("auction").spec.views,
-})
 
 local function Settings()
     ForeverAuctionDB = ForeverAuctionDB or {}
@@ -119,13 +112,13 @@ local function Build()
 
     button:SetScript("OnClick", function()
         if IsShiftKeyDown and IsShiftKeyDown() then
-            dock:ResetPlace()
-            if not dock:IsShown() then
-                dock:Toggle()
+            ns.Dock:ResetPlace()
+            if not ns.Dock:IsShown() then
+                ns.Dock:Toggle()
             end
             return
         end
-        dock:Toggle()
+        ns.Dock:Toggle()
     end)
     button:SetScript("OnDragStart", function(self)
         self:LockHighlight()

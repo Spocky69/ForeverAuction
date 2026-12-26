@@ -258,7 +258,7 @@ local function newTooltip()
     function tip:AddLine(text)
         self.lines[#self.lines + 1] = text
     end
-    function tip:Show() end
+    function tip:Show() self.shown = true end
     function tip:IsForbidden() return false end
     function tip:GetItem() return nil, nil end
     function tip:HasScript() return false end
@@ -267,7 +267,7 @@ local function newTooltip()
     function tip:SetItemByID(item) self.item = item end
     function tip:SetText(text) self.lines = { text } end
     function tip:SetInventoryItem(_, slot) self.inventorySlot = slot end
-    function tip:Hide() end
+    function tip:Hide() self.shown = false end
     return tip
 end
 
@@ -404,7 +404,42 @@ function Game.start(options)
         IsTradeSkillLinked = function() return game.linked == true end,
         IsTradeSkillGuild = function() return false end,
         IsNPCCrafting = function() return false end,
-        OpenRecipe = function(id) game.openedRecipe = id end,
+        -- La liste du jeu : game.filtered[recette] = true la cache (un filtre),
+        -- game.recipeSearch ne garde que les noms qui la contiennent.
+        GetFilteredRecipeIDs = function()
+            local ids = {}
+            for _, id in ipairs(C_TradeSkillUI.GetAllRecipeIDs()) do
+                if not game.filtered[id] and game.recipes[id].name:find(game.recipeSearch, 1, true) then
+                    ids[#ids + 1] = id
+                end
+            end
+            return ids
+        end,
+        SetRecipeItemNameFilter = function(text) game.recipeSearch = text or "" end,
+        -- Comme WoW Forever : la fenêtre s'ouvre sans ligne de compétence
+        -- (game.skillLine = 0) et garde la demande (game.pendingRecipe) jusqu'à
+        -- la prochaine mise à jour de la liste ; ensuite, elle est servie tout
+        -- de suite. La recette est choisie si la liste la montre, sinon rien ne change.
+        OpenRecipe = function(id)
+            game.openedRecipe = id
+            game.openCalls = (game.openCalls or 0) + 1
+            if game.skillLine == 0 then
+                game.pendingRecipe = id
+            else
+                game:serveRecipe(id)
+            end
+        end,
+        GetProfessionChildSkillLineID = function() return game.skillLine end,
+        SetProfessionChildSkillLineID = function(line) game.skillLine = line end,
+        GetProfessionInfoByRecipeID = function() return { professionID = 2550, parentProfessionID = 171 } end,
+        GetShowUnlearned = function() return game.showUnlearned end,
+        SetShowUnlearned = function(on)
+            game.showUnlearned = on
+            if not game.listQueued then
+                game.listQueued = true
+                C_Timer.After(0, function() game:updateRecipeList() end)
+            end
+        end,
         -- game.tradeSkills[numéro] = le métier que ce numéro ouvre (aucun d'office : le jeu refuse sans rien dire).
         OpenTradeSkill = function(id)
             game.openedTradeSkill = id
@@ -497,20 +532,64 @@ function Game.start(options)
         SetSearchText = function(_, text) game.searchText = text end,
         StartSearch = function() game.searches[#game.searches + 1] = game.searchText end,
     }
-    AuctionHouseFrame.SetDisplayMode = function(_, mode) game.displayMode = mode end
+    -- Écran d'achat des marchandises : game.offer = { item, quantity } tant
+    -- qu'il est affiché (la quantité est limitée à game.onSale, s'il est
+    -- donné) ; game.queries compte les recherches d'annonces, qu'il ne fait
+    -- qu'en s'ouvrant, comme dans le jeu.
+    game.queries = 0
+    local screen = newFrame(game)
+    screen.GetItemID = function() return game.offer and game.offer.item end
+    screen.BuyDisplay = { GetQuantitySelected = function() return game.offer.quantity end }
+    AuctionHouseFrame.CommoditiesBuyFrame = screen
+    AuctionHouseFrameMixin = { Event = { CommoditiesQuantitySelectionChanged = "Quantity" } }
+    AuctionHouseFrame.SetDisplayMode = function(_, mode)
+        if mode ~= "CommoditiesBuy" and game.displayMode == "CommoditiesBuy" then
+            game.offer = nil
+            if screen.scripts.OnHide then
+                screen.scripts.OnHide(screen)
+            end
+        elseif mode == "CommoditiesBuy" and game.displayMode ~= mode then
+            game.queries = game.queries + 1
+        end
+        game.displayMode = mode
+    end
+    AuctionHouseFrame.SelectBrowseResult = function(self, result)
+        assert(C_AuctionHouse.GetItemKeyInfo(result.itemKey), "objet pas encore connu")
+        assert(type(result.minPrice) == "number", "prix attendu")
+        game.offer = { item = result.itemKey.itemID, quantity = 1 }
+        self:SetDisplayMode("CommoditiesBuy")
+    end
+    AuctionHouseFrame.TriggerEvent = function(_, event, quantity)
+        if event == "Quantity" and game.offer then
+            game.offer.quantity = math.min(quantity, game.onSale or quantity)
+        end
+    end
     AuctionHouseFrame.CommoditiesSellFrame = { SetItem = function() end }
     AuctionHouseFrame.ItemSellFrame = { SetItem = function() end }
     UIParent = newFrame(game)
     Minimap = newFrame(game)
     CharacterFrame = newFrame(game)
     ProfessionsFrame = newFrame(game)
-    ProfessionsFrame.CraftingPage = { SchematicForm = { Init = function() end } }
+    ProfessionsFrame.CraftingPage = { SchematicForm = { Init = function() end },
+        RecipeList = { SearchBox = { SetText = function(_, text) game.searchBox = text end },
+            FilterDropdown = { ValidateResetState = function() end } } }
+    game.filtered, game.recipeSearch = {}, ""
+    game.skillLine, game.showUnlearned = 0, true
+    Professions = { SetDefaultFilters = function()
+        game.filtered, game.filterResets = {}, (game.filterResets or 0) + 1
+    end }
+    IsShiftKeyDown = function() return game.shift == true end
     IsControlKeyDown = function() return game.control == true end
     IsMetaKeyDown = function() return false end
     C_Timer = {
         After = function(delay, callback) game.timers[#game.timers + 1] = { at = game.now + delay, fn = callback } end,
     }
-    Enum = { TooltipDataType = { Item = 0 }, BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_9 = 14 },
+    ITEM_SOULBOUND, ITEM_BIND_ON_PICKUP, ITEM_BIND_QUEST = "Lié", "Lié quand ramassé", "Objet de quête"
+    Enum = { TooltipDataType = { Item = 0 },
+        TooltipDataItemBinding = { Quest = 0, Account = 1, BnetAccount = 2, Soulbound = 3, BindToAccount = 4,
+            BindToBnetAccount = 5, BindOnPickup = 6, BindOnEquip = 7, BindOnUse = 8, AccountUntilEquipped = 9,
+            BindToAccountUntilEquipped = 10 },
+        BagIndex = { CharacterBankTab_1 = 6, CharacterBankTab_9 = 14 },
         SpellBookSpellBank = { Player = 0 } }
     TooltipDataProcessor = {
         AddTooltipPostCall = function(_, hook) game.tooltipHooks[#game.tooltipHooks + 1] = hook end,
@@ -556,7 +635,17 @@ function Game.start(options)
             return true
         end,
     }
+    -- game.itemKeys[objet] : « item » (vendu à la pièce) ou « unknown » (pas
+    -- encore connu du jeu) ; une marchandise d'office.
+    game.itemKeys = {}
     C_AuctionHouse = {
+        MakeItemKey = function(item) return { itemID = item } end,
+        GetItemKeyInfo = function(key)
+            local kind = game.itemKeys[key.itemID]
+            if kind ~= "unknown" then
+                return { isCommodity = kind ~= "item" }
+            end
+        end,
         ReplicateItems = function() game.replicateCalls = game.replicateCalls + 1 end,
         ConfirmCommoditiesPurchase = function() end,
         GetNumReplicateItems = function() return #game.ah.replicate end,
@@ -634,15 +723,20 @@ function Game.start(options)
         self:fire("AUCTION_HOUSE_CLOSED")
     end
 
-    -- Volet de la fenêtre [host] (« auction »…).
-    function game:dock(host)
-        return ForeverAuction.Dock.Get(host or "auction")
+    -- La fenêtre de l'addon : il n'y en a qu'une.
+    function game:dock()
+        return ForeverAuction.Dock
     end
 
-    -- Lignes affichées dans le volet, après les redessins en attente.
-    function game:entries(host)
+    -- L'oreille de l'addon dans la fenêtre du jeu [host] (« auction »…).
+    function game:ear(host)
+        return ForeverAuction.Dock.Get(host).ear
+    end
+
+    -- Lignes affichées dans la fenêtre, après les redessins en attente.
+    function game:entries()
         self:runTimers()
-        return self:dock(host).list.entries
+        return self:dock().list.entries
     end
 
     -- Ouvre et ferme la fenêtre du personnage (ses scripts OnShow et OnHide).
@@ -663,6 +757,7 @@ function Game.start(options)
 
     function game:openProfession()
         ProfessionsFrame.shown = true
+        self.skillLine, self.pendingRecipe = 0, nil
         self:fire("TRADE_SKILL_SHOW")
         self:runTimers()
     end
@@ -681,6 +776,26 @@ function Game.start(options)
             self.spellbook[offset + 1] = p.spell
             self.craftingSpells[p.spell] = p.crafting ~= false
         end
+    end
+
+    -- Le jeu choisit la recette demandée si sa liste filtrée la montre.
+    function game:serveRecipe(id)
+        for _, shown in ipairs(C_TradeSkillUI.GetFilteredRecipeIDs()) do
+            if shown == id then
+                ProfessionsFrame.CraftingPage.SchematicForm:Init({ recipeID = id })
+            end
+        end
+    end
+
+    -- Le jeu met à jour sa liste : la demande gardée est servie.
+    function game:updateRecipeList()
+        self.listQueued = false
+        local id = self.pendingRecipe
+        if id then
+            self.pendingRecipe, self.skillLine = nil, 2550
+            self:serveRecipe(id)
+        end
+        self:fire("TRADE_SKILL_LIST_UPDATE")
     end
 
     -- Sélectionne une recette dans la fenêtre des métiers.
@@ -720,6 +835,12 @@ function Game.start(options)
         return ForeverAuction.importStatus:GetText()
     end
 
+    -- Enfonce ou relâche Maj.
+    function game:holdShift(down)
+        self.shift = down
+        self:fire("MODIFIER_STATE_CHANGED", "LSHIFT", down and 1 or 0)
+    end
+
     function game:click(button)
         button.scripts.OnClick(button)
         self:runTimers()
@@ -744,10 +865,11 @@ function Game.start(options)
         return text
     end
 
-    function game:hover(itemID)
+    -- [lines] : les lignes du jeu dans l'infobulle ({ leftText, bonding }), pour sa liaison.
+    function game:hover(itemID, lines)
         GameTooltip.lines = {}
         for _, hook in ipairs(self.tooltipHooks) do
-            hook(GameTooltip, { id = itemID })
+            hook(GameTooltip, { id = itemID, lines = lines })
         end
         return table.concat(GameTooltip.lines, "\n")
     end

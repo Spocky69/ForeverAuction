@@ -201,7 +201,7 @@ test("à la première ouverture, le volet attend que l'interface de l'hôtel soi
     expectEqual(game:dock():IsShown(), false, "pas encore d'interface")
     game:runTimers()
     expectEqual(game:dock():IsShown(), true, "volet ouvert à l'image suivante")
-    expectEqual(game:dock().ear.shown, true, "l'oreille aussi")
+    expectEqual(game:ear("auction").shown, true, "l'oreille aussi")
 end)
 
 test("le bouton de relevé complet est dans le pied du volet, et dit quand le jeu le permettra", function()

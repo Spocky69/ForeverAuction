@@ -14,12 +14,14 @@ local function Start(options)
     return game
 end
 
--- Ouvre la fenêtre du personnage et son volet ; renvoie la vue dessinée.
+-- Ouvre la fenêtre du personnage et l'onglet Équipement ; renvoie la vue dessinée.
 local function OpenGear(game)
     game:openCharacter()
-    local dock = game:dock("character")
-    if not dock:IsShown() then
-        game:click(dock.ear)
+    local dock = game:dock()
+    if dock:IsShown() then
+        game:click(dock.tabs.buttons.gear)
+    else
+        game:click(game:ear("character"))
     end
     game:runTimers()
     return dock.customs.gear, dock
@@ -51,10 +53,10 @@ end
 test("le volet du personnage est fermé d'office ; l'oreille l'ouvre sur l'équipement porté", function()
     local game = Start()
     game:openCharacter()
-    local dock = game:dock("character")
+    local dock = game:dock()
     expectEqual(dock:IsShown(), false)
-    expectEqual(dock.ear.shown, true)
-    game:click(dock.ear)
+    expectEqual(game:ear("character").shown, true)
+    game:click(game:ear("character"))
     game:runTimers()
     local view = dock.customs.gear
     expectEqual(dock.tabs.buttons.gear.selected, true)
@@ -345,8 +347,8 @@ test("le volet est plus grand d'office (400 x 600) ; la poignée l'agrandit, le 
     grip.scripts.OnMouseUp(grip)
     expectEqual(dock.sizing, nil)
     expectEqual(grip.scripts.OnUpdate, nil, "relâché : le volet ne suit plus la souris")
-    expectEqual(ForeverAuctionDB.dock.hosts.character.size[1], 520)
-    expectEqual(ForeverAuctionDB.dock.hosts.character.size[2], 800)
+    expectEqual(ForeverAuctionDB.dock.size[1], 520)
+    expectEqual(ForeverAuctionDB.dock.size[2], 800)
     -- Bouton relâché hors de la poignée : fini aussi.
     grip.scripts.OnMouseDown(grip, "LeftButton")
     down = false
@@ -356,7 +358,7 @@ test("le volet est plus grand d'office (400 x 600) ; la poignée l'agrandit, le 
     width, height = dock:Size()
     expectEqual(width, 520)
     grip.scripts.OnDoubleClick(grip)
-    expectEqual(ForeverAuctionDB.dock.hosts.character.size, nil)
+    expectEqual(ForeverAuctionDB.dock.size, nil)
     expectEqual(dock:Size(), 400)
 end)
 
@@ -457,7 +459,7 @@ test("« Ajouter à ma liste » range la tenue dans la liste, but équipement", 
     expectContains(game:lastChat(), "ajouté à votre liste : équipement (5 objets).")
     -- L'onglet Liste du même volet le montre.
     game:click(dock.tabs.buttons.list)
-    expectEqual(game:entries("character")[2].icon, "gear")
+    expectEqual(game:entries()[2].icon, "gear")
 end)
 
 test("à l'hôtel des ventes, l'onglet Équipement cherche un choix en un clic", function()
@@ -504,7 +506,26 @@ test("les prix changés refont les améliorations une seconde plus tard, une seu
     expectEqual(view.items.HEAD, 6100, "pas encore refait")
     game:runTimers(1)
     expectEqual(view.items.HEAD, 6100, "toujours le meilleur gain, plus cher")
-    expectContains(game:dock("character").total:GetText(), "909g 20s 0c")
+    expectContains(game:dock().total:GetText(), "909g 20s 0c")
+end)
+
+test("un emplacement survolé dit son nom et ses choix ; les détails de l'objet, avec Maj", function()
+    local game = Start()
+    local view = OpenGear(game)
+    Pick(game, view, view.profile, 2)
+    local head = view.slots.HEAD
+    GameTooltip.item = nil
+    head.scripts.OnEnter(head)
+    expectEqual(GameTooltip.shown, true)
+    expectEqual(GameTooltip.item, nil)
+    expectContains(table.concat(GameTooltip.lines, "\n"), "choix en vente")
+    expectContains(GameTooltip.lines[#GameTooltip.lines], "Maj : détails de l'objet")
+    game:holdShift(true)
+    expectEqual(GameTooltip.item, view.items.HEAD)
+    game:holdShift(false)
+    expectEqual(#GameTooltip.lines, 3, "de nouveau la courte")
+    head.scripts.OnLeave(head)
+    expectEqual(GameTooltip.shown, false)
 end)
 
 test("un nouvel objet porté change la poupée et les choix", function()

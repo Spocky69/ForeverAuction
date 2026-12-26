@@ -8,8 +8,9 @@
 -- Champs d'une ligne :
 --   indent (0, 1, 2)      retrait
 --   fold (true / false)   flèche de pli, ouverte ou repliée ; nil : pas de flèche
+--   onFold                clic sur la flèche seule, quand la ligne fait autre chose
 --   check (true / false)  case à cocher, au clic onCheck() ; nil : pas de case
---   item                  objet : son icône, et son infobulle au survol
+--   item                  objet : son icône, et son infobulle au survol avec Maj
 --   icon, iconColor       icône de l'atlas (ns.ICONS) à la place de celle d'un objet
 --   texture               texture du jeu à la place de l'icône (l'alerte des dialogues)
 --   text                  texte (avec ses couleurs)
@@ -75,9 +76,38 @@ local function ShowTip(owner, text, anchor)
 end
 Kit.ShowTip = ShowTip
 
+-- Les détails d'un objet survolé ne se montrent que Maj enfoncée (demandé le
+-- 26 décembre 2026 : l'infobulle du jeu couvrait la fenêtre d'à côté), dès
+-- qu'on l'enfonce et jusqu'à ce qu'on la relâche. Full(owner) remplit et
+-- montre l'infobulle ; brief(owner), en option, la courte sans Maj.
+local hover   -- { owner, full, brief } sous la souris
+
+local function ShowHover()
+    if IsShiftKeyDown and IsShiftKeyDown() then
+        hover.full(hover.owner)
+    elseif hover.brief then
+        hover.brief(hover.owner)
+    else
+        GameTooltip:Hide()
+    end
+end
+
+function Kit.HoverItem(owner, full, brief)
+    hover = { owner = owner, full = full, brief = brief }
+    ShowHover()
+end
+
 local function HideTip()
+    hover = nil
     GameTooltip:Hide()
 end
+Kit.HideTip = HideTip
+
+ns.On("MODIFIER_STATE_CHANGED", function(key)
+    if hover and (key == "LSHIFT" or key == "RSHIFT") then
+        ShowHover()
+    end
+end)
 
 -- Bouton-icône (étoile, poubelle…) : son infobulle dit ce qu'il fait.
 function Kit.IconButton(parent, size)
@@ -119,6 +149,27 @@ local function RowClick(row)
     end
 end
 
+-- Clic sur la flèche d'une ligne qui a son propre clic : seulement plier.
+local function FoldClick(button)
+    local entry = button.row.entry
+    if entry and entry.onFold then
+        entry.onFold()
+    end
+end
+
+local function RowItemTip(row)
+    local entry = row.entry
+    if not (entry and entry.item) then
+        return GameTooltip:Hide()
+    end
+    GameTooltip:SetOwner(row, "ANCHOR_LEFT")
+    GameTooltip:SetItemByID(entry.item)
+    if entry.tooltip then
+        entry.tooltip(GameTooltip)
+    end
+    GameTooltip:Show()
+end
+
 local function RowEnter(row)
     local entry = row.entry
     if not entry then
@@ -129,12 +180,7 @@ local function RowEnter(row)
         return
     end
     if entry.item then
-        GameTooltip:SetOwner(row, "ANCHOR_LEFT")
-        GameTooltip:SetItemByID(entry.item)
-        if entry.tooltip then
-            entry.tooltip(GameTooltip)
-        end
-        GameTooltip:Show()
+        Kit.HoverItem(row, RowItemTip)
     elseif entry.tip then
         ShowTip(row, entry.tip)
     end
@@ -147,6 +193,12 @@ local function NewRow(parent, width)
     row.arrow = row:CreateTexture(nil, "ARTWORK")
     row.arrow:SetSize(12, 12)
     row.arrow:SetTexture(ARROW)
+    row.toggle = CreateFrame("Button", nil, row)
+    row.toggle.row = row
+    row.toggle:SetSize(16, Kit.ROW_HEIGHT)
+    row.toggle:SetHighlightTexture(HIGHLIGHT, "ADD")
+    row.toggle:SetScript("OnClick", FoldClick)
+    row.toggle:Hide()
     row.box = Kit.IconButton(row, 14)
     row.box:Hide()
     row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -183,9 +235,13 @@ local function FillRow(row, entry)
         -- Flèche à gauche : vers l'intérieur repliée, vers le bas dépliée.
         row.arrow:SetRotation(entry.fold and -math.pi / 2 or 0)
         row.arrow:Show()
+        row.toggle:ClearAllPoints()
+        row.toggle:SetPoint("CENTER", row.arrow, "CENTER", 0, 0)
+        row.toggle:SetShown(entry.onFold ~= nil)
         left, leftPoint, x = row.arrow, "RIGHT", 2
     else
         row.arrow:Hide()
+        row.toggle:Hide()
     end
     if entry.check ~= nil then
         row.box:ClearAllPoints()

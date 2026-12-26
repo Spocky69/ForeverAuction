@@ -120,6 +120,40 @@ test("gain ou perte d'une vente à l'hôtel plutôt qu'au marchand, commission d
     expectContains(game:hover(2589), "  |cff40ff40gain 51c|r")
 end)
 
+test("un exemplaire lié garde son prix, sans gain ni perte : il ne se vend plus", function()
+    local game = StartInEurope()
+    local bindings = Enum.TooltipDataItemBinding
+    local function Hover(bonding, text)
+        return game:hover(2589, { { leftText = "Étoffe de lin" }, { leftText = text or "liaison", bonding = bonding } })
+    end
+    local price = "Prix HV (1200 en vente) | 37c|cff9d9d9d (il y a 1 h)|r  |cff40ff40-26 %|r|cff9d9d9d sur 7 j|r"
+    local gain = price .. "  |cff40ff40gain 35c|r"
+    for _, name in ipairs({ "Soulbound", "BindOnPickup", "Quest", "Account", "BnetAccount", "BindToAccount" }) do
+        expectEqual(Hover(bindings[name]), price, name)
+    end
+    -- Pas encore lié : il se vend.
+    expectEqual(Hover(bindings.BindOnEquip), gain, "BindOnEquip")
+    expectEqual(Hover(bindings.BindOnUse), gain, "BindOnUse")
+    expectEqual(Hover(nil), gain, "sans liaison")
+    -- Une perte est masquée aussi.
+    game.sellPrices = { [2589] = 40 }
+    expectEqual(Hover(bindings.Soulbound), price, "perte")
+end)
+
+test("un client qui ne donne pas la liaison : le texte « Lié » du jeu suffit", function()
+    local game = StartInEurope()
+    Enum.TooltipDataItemBinding = nil
+    expectNotContains(game:hover(2589, { { leftText = "Étoffe de lin" }, { leftText = "Lié" } }), "gain")
+    expectContains(game:hover(2589, { { leftText = "Étoffe de lin" }, { leftText = "Lié quand équipé" } }), "gain 35c")
+end)
+
+test("une recette qui se vend garde son gain, même quand l'objet qu'elle fabrique est lié", function()
+    local game = StartInEurope()
+    expectContains(game:hover(2589, { { leftText = "Recette" }, { leftText = "Alchimie (225) requis" },
+        { leftText = "Utiliser : vous apprend une recette." }, { leftText = "Objet fabriqué" },
+        { leftText = "Lié quand ramassé", bonding = Enum.TooltipDataItemBinding.BindOnPickup } }), "gain 35c")
+end)
+
 test("un prix haut est en rouge, sans « vendez »", function()
     local game = StartInEurope()
     expectEqual(game:hover(765), "Prix HV (10 en vente) | 1s 0c|cff9d9d9d (il y a 1 h)|r  |cffff6060+67 %|r|cff9d9d9d sur 7 j|r  |cff40ff40gain 95c|r")

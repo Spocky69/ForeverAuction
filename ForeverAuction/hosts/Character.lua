@@ -1,20 +1,20 @@
--- Forever Auction : le volet à côté de la fenêtre du personnage, avec les
--- vues Équipement et Liste. Fermé d'office : l'oreille, à gauche de la croix
--- de la fenêtre, l'ouvre (le choix est gardé).
+-- Forever Auction : la fenêtre du personnage. Elle n'ouvre pas celle de
+-- l'addon d'office : l'oreille, à gauche de sa croix, l'ouvre sur l'onglet
+-- Équipement (le choix est gardé).
 --
 -- Seul fichier qui touche à CharacterFrame : il s'y accroche à l'ouverture et
 -- à la fermeture, sans rien y modifier. La fenêtre de Forever change de
--- largeur (volet des caractéristiques replié ou non) : le volet, ancré à son
--- bord, la suit.
+-- largeur (volet des caractéristiques replié ou non) : celle de l'addon,
+-- ancrée à son bord, la suit.
 local _, ns = ...
 
 local function Frame()
     return _G.CharacterFrame
 end
 
-local dock = ns.Dock.Create("character", {
+local host = ns.Dock.Create("character", {
     frame = Frame,
-    views = { "gear", "list" },
+    home = "gear",
     shown = false,
 })
 
@@ -23,9 +23,9 @@ ns.On("PLAYER_LOGIN", function()
     if not frame then
         return
     end
-    frame:HookScript("OnShow", function() dock:Attach() end)
-    frame:HookScript("OnHide", function() dock:Detach() end)
+    frame:HookScript("OnShow", function() host:Attach() end)
+    frame:HookScript("OnHide", function() host:Detach() end)
     if frame:IsShown() then
-        dock:Attach()
+        host:Attach()
     end
 end)

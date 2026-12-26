@@ -16,6 +16,8 @@ Refaire les images : `python -I tool/curseforge_shots.py` (les captures sources,
 | 06-dungeon | Ready for the dungeon | Potions, food, bandages and the best elixir for your specialization, with what is left to buy. |
 | 07-options | Your tooltip, your way | Choose what the line shows, with a live preview, and turn on the automatic full scan. |
 
+À refaire pour la 1.3.0 : 09-auction-house (un clic ouvre maintenant l'écran d'achat avec la quantité qui manque ; l'image et sa phrase montrent la recherche). Proposition : « Buy exactly what you are missing » / « Achetez juste ce qui vous manque », description « Click an item: Blizzard's buy screen opens with the quantity you still need. ». Le tableau garde le titre actuel tant que l'image n'est pas refaite.
+
 En français (`fr/`) : Sachez ce que vaut votre pile · Une seule liste de courses pour tous vos personnages · Le meilleur équipement à acheter · Cherchez-le en un clic · Montez votre métier pour moins cher · Fabriquez ce qui rapporte · Vendez ce que vous fabriquez · Prêt pour le donjon · L'infobulle à votre goût.
 
 Ordre de la galerie : celui du tableau (09-auction-house juste après l'infobulle, 08-sale après 05-profit). 09-auction-house ne garde que la fenêtre de l'hôtel et le volet (`--keep`) : les noms des autres joueurs, la barre du personnage et le chat de la capture n'y sont pas. Non faites : la vue Tendances, l'aide à la vente.

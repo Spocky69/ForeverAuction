@@ -1,5 +1,5 @@
--- Tests du bouton de la minimap : il ouvre partout un volet libre aux
--- onglets du volet de l'hôtel des ventes.
+-- Tests du bouton de la minimap : il ouvre partout la fenêtre de l'addon,
+-- libre quand aucune fenêtre du jeu n'est ouverte.
 
 -- Halariel : 20 étoffes de lin pour l'équipement.
 local LIST = "FA1/eu/111/p1=Halariel;l1.g=1zx*k"
@@ -55,7 +55,7 @@ test("le bouton montre l'icône de l'oreille, entière : ni recadrée ni découp
     expectEqual(rawget(icon, "mask"), nil)
     -- La même que l'oreille, dans la barre de titre de l'hôtel des ventes.
     game:openAuctionHouse("Alliance")
-    expectEqual(game:dock("auction").ear.texture.file, icon.file)
+    expectEqual(game:ear("auction").texture.file, icon.file)
     -- Cliquée ou tirée, l'icône ne change pas (EllesmereUI la recadre dans son tiroir).
     local button = ForeverAuctionMinimapButton
     for _, script in ipairs({ "OnMouseDown", "OnMouseUp", "OnDragStart", "OnDragStop" }) do
@@ -95,26 +95,23 @@ test("tiré, le bouton suit la souris autour de la minimap ; sa place est gardé
     expectEqual(ForeverAuctionMinimapButton.points[1][5], 75, "à la connexion suivante, il revient là")
 end)
 
-test("un clic ouvre partout le volet aux onglets de l'hôtel des ventes ; un autre clic ou Échap le ferme", function()
+test("un clic ouvre partout la fenêtre, avec tous ses onglets ; un autre clic ou Échap la ferme", function()
     local game = Start()
     local button = ForeverAuctionMinimapButton
     game:click(button)
-    local dock = game:dock("minimap")
+    local dock = game:dock()
     expectEqual(dock:IsShown(), true)
-    local auction = game:dock("auction")
-    expectEqual(table.concat(dock.spec.views, ","), table.concat(auction.spec.views, ","))
     for _, name in ipairs({ "list", "gear", "craft", "prep", "trends" }) do
         expectEqual(dock.tabs.buttons[name] ~= nil, true, name)
     end
     expectEqual(dock.tabs.buttons.list.selected, true)
-    -- Seul à l'écran : au milieu, à l'échelle de l'interface, sans oreille.
+    -- Seule à l'écran : au milieu, à l'échelle de l'interface.
     local point = dock.panel.points[1]
     expectEqual(point[1], "CENTER")
     expectEqual(point[2], UIParent)
-    expectEqual(dock.ear, nil)
     local escape = false
     for _, name in ipairs(UISpecialFrames) do
-        escape = escape or name == "ForeverAuctionDock_minimap"
+        escape = escape or name == "ForeverAuctionDock"
     end
     expectEqual(escape, true, "Échap le ferme")
     game:click(button)
@@ -122,19 +119,19 @@ test("un clic ouvre partout le volet aux onglets de l'hôtel des ventes ; un aut
     -- Ouvert, puis fermé à la connexion suivante, comme les fenêtres du jeu.
     game:click(button)
     Start({ db = ForeverAuctionDB })
-    expectEqual(ForeverAuction.Dock.Get("minimap"):IsShown(), false)
+    expectEqual(ForeverAuction.Dock:IsShown(), false)
 end)
 
-test("la liste du volet libre est celle de l'hôtel des ventes ; loin de lui, cliquer un objet ne cherche rien", function()
+test("la liste du volet libre est celle de l'hôtel des ventes ; loin de lui, cliquer un objet ne propose rien", function()
     local game = StartWithList()
     game:openAuctionHouse("Alliance")
-    local atAuction = game:entries("auction")
+    local atAuction = game:entries()
     local texts = Texts(atAuction)
     expectContains(texts, "Étoffe de lin")
-    expectEqual(type(atAuction[3].onClick), "function", "à l'hôtel, un clic cherche l'objet")
+    expectEqual(type(atAuction[3].onClick), "function", "à l'hôtel, un clic propose l'objet à l'achat")
     game:closeAuctionHouse()
     game:click(ForeverAuctionMinimapButton)
-    local rows = game:entries("minimap")
+    local rows = game:entries()
     expectEqual(Texts(rows), texts)
     expectEqual(rows[3].onClick, nil)
 end)
@@ -143,26 +140,26 @@ test("dans le volet libre, chaque onglet se dessine, et l'onglet choisi est gard
     local game = StartWithList()
     WearTestGear(game)
     game:click(ForeverAuctionMinimapButton)
-    local dock = game:dock("minimap")
-    for _, name in ipairs(dock.spec.views) do
+    local dock = game:dock()
+    for _, name in ipairs({ "list", "gear", "craft", "prep", "trends" }) do
         game:click(dock.tabs.buttons[name])
         game:runTimers()
         expectEqual(dock.tabs.buttons[name].selected, true, name)
     end
     expectEqual(dock.customs.gear ~= nil, true, "la poupée de l'équipement")
-    expectEqual(ForeverAuctionDB.dock.hosts.minimap.view, "trends")
+    expectEqual(ForeverAuctionDB.dock.view, "trends")
 end)
 
 test("le volet libre se pose à la souris, garde sa place ; Maj+clic sur le bouton le remet au milieu", function()
     local game = Start()
     local button = ForeverAuctionMinimapButton
     game:click(button)
-    local dock = game:dock("minimap")
+    local dock = game:dock()
     local panel = dock.panel
     panel.GetLeft = function() return 120.4 end
     panel.GetTop = function() return 700 end
     panel.scripts.OnDragStop(panel)
-    local saved = ForeverAuctionDB.dock.hosts.minimap.point
+    local saved = ForeverAuctionDB.dock.point
     expectEqual(saved[1], 120)
     expectEqual(saved[2], 700)
     local point = panel.points[1]
@@ -182,13 +179,13 @@ test("le volet libre se pose à la souris, garde sa place ; Maj+clic sur le bout
     IsShiftKeyDown = nil
     expectEqual(dock:IsShown(), true)
     expectEqual(panel.points[1][1], "CENTER")
-    expectEqual(ForeverAuctionDB.dock.hosts.minimap.point, nil)
+    expectEqual(ForeverAuctionDB.dock.point, nil)
 end)
 
 test("la poignée agrandit aussi le volet libre, qui garde sa taille", function()
     local game = Start()
     game:click(ForeverAuctionMinimapButton)
-    local dock = game:dock("minimap")
+    local dock = game:dock()
     local panel, grip = dock.panel, dock.grip
     local w, h = 400, 600
     panel.GetWidth = function() return w end
@@ -202,7 +199,7 @@ test("la poignée agrandit aussi le volet libre, qui garde sa taille", function(
     grip.scripts.OnUpdate(grip)
     grip.scripts.OnMouseUp(grip)
     GetCursorPosition, IsMouseButtonDown = nil, nil
-    expectEqual(ForeverAuctionDB.dock.hosts.minimap.size[1], 500)
-    expectEqual(ForeverAuctionDB.dock.hosts.minimap.size[2], 700)
+    expectEqual(ForeverAuctionDB.dock.size[1], 500)
+    expectEqual(ForeverAuctionDB.dock.size[2], 700)
     expectEqual(panel.points[1][1], "CENTER", "toujours au milieu")
 end)

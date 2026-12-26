@@ -1,12 +1,12 @@
 -- Forever Auction : vue Métiers. Quatre modes, en onglets (le choisi montre
 -- son nom) : Coût par point (ouvert d'abord : composants divisés par la
--- chance de monter, sans revente), Coût avec revente (une fabrication,
--- composants moins la vente à l'HV), Rentable en achetant les composants, et
+-- chance de monter, sans revente), Coût avec revente (le gain d'une
+-- fabrication, ou la perte par point), Rentable en achetant les composants, et
 -- Rentable avec les composants déjà en sac. Les colonnes ont leur titre.
 --
 -- Une ligne par recette : l'objet fabriqué, son nom à la couleur de sa
--- difficulté, les chiffres du mode, le panier. La recette regardée est en tête
--- et dépliée : ses composants (possédé / besoin, rouge s'il en manque ; leur
+-- difficulté, les chiffres du mode, le panier. La recette regardée est cochée
+-- et dépliée à sa place : ses composants (possédé / besoin, rouge s'il en manque ; leur
 -- prix, grisé chez le marchand), sa revente et le nombre de fabrications.
 -- Aux métiers, c'est la recette choisie dans la fenêtre du jeu ; ailleurs,
 -- celle qu'on clique. Les recettes viennent des métiers notés (model/
@@ -42,61 +42,34 @@ local function ModeLabel(mode)
         "Rentable, tus componentes", "Rentável, seus componentes", "Redditizio, i tuoi componenti")
 end
 
--- Ce que compte le mode (infobulle de son onglet).
+-- À quoi sert le mode (infobulle de son onglet), sans le détail du calcul
+-- (demandé le 26 décembre 2026).
 local function ModeTitle(mode)
     if mode == "progress" then
-        return T("Coût par point : les composants d'une fabrication divisés par la chance de gagner un point, "
-            .. "en moyenne. La revente n'est pas comptée.",
-            "Cost per point: the reagents of one craft divided by the chance of a skill point, on average. "
-            .. "Resale is not counted.",
-            "Kosten pro Punkt: Materialien einer Herstellung geteilt durch die Chance auf einen Punkt, im Schnitt. "
-            .. "Weiterverkauf nicht gezählt.",
-            "Coste por punto: los componentes de una fabricación divididos por la probabilidad de ganar un punto, "
-            .. "de media. La reventa no se cuenta.",
-            "Custo por ponto: os componentes de uma fabricação divididos pela chance de ganhar um ponto, em média. "
-            .. "A revenda não é contada.",
-            "Costo per punto: i componenti di una fabbricazione divisi per la probabilità di un punto, in media. "
-            .. "La rivendita non è contata.")
+        return T("Coût par point : monter le métier au moins cher, sans revendre ce que vous fabriquez.",
+            "Cost per point: level the profession for the least gold, without selling what you craft.",
+            "Kosten pro Punkt: den Beruf möglichst günstig steigern, ohne das Hergestellte zu verkaufen.",
+            "Coste por punto: subir la profesión al menor coste, sin revender lo que fabricas.",
+            "Custo por ponto: subir a profissão gastando o mínimo, sem revender o que você fabrica.",
+            "Costo per punto: salire nella professione spendendo il meno possibile, senza rivendere ciò che crei.")
     elseif mode == "resale" then
-        return T("Coût avec revente : les composants d'une fabrication moins la vente de l'objet à l'HV, "
-            .. "commission déduite. Une seule fabrication : la chance de gagner un point n'est pas comptée. "
-            .. "En vert, la fabrication rapporte.",
-            "Cost with resale: the reagents of one craft minus the AH sale of the item, after the cut. "
-            .. "One craft only: the chance of a skill point is not counted. Green: the craft earns gold.",
-            "Kosten mit Weiterverkauf: Materialien einer Herstellung minus AH-Verkauf des Gegenstands, nach Gebühr. "
-            .. "Nur eine Herstellung: die Chance auf einen Punkt zählt nicht. Grün: die Herstellung bringt Gold.",
-            "Coste con reventa: los componentes de una fabricación menos la venta del objeto en subasta, "
-            .. "comisión descontada. Una sola fabricación: no cuenta la probabilidad de punto. En verde, gana oro.",
-            "Custo com revenda: os componentes de uma fabricação menos a venda do item no leilão, "
-            .. "comissão descontada. Uma só fabricação: a chance de ponto não conta. Em verde, rende ouro.",
-            "Costo con rivendita: i componenti di una fabbricazione meno la vendita dell'oggetto all'asta, "
-            .. "commissione detratta. Una sola fabbricazione: la probabilità di un punto non conta. In verde, rende oro.")
+        return T("Coût avec revente : monter le métier en revendant à l'HV ce que vous fabriquez.",
+            "Cost with resale: level the profession while selling what you craft at the AH.",
+            "Kosten mit Weiterverkauf: den Beruf steigern und das Hergestellte im AH verkaufen.",
+            "Coste con reventa: subir la profesión revendiendo en subasta lo que fabricas.",
+            "Custo com revenda: subir a profissão revendendo no leilão o que você fabrica.",
+            "Costo con rivendita: salire nella professione rivendendo all'asta ciò che crei.")
     elseif mode == "profit" then
-        return T("Le plus rentable en achetant les composants : vente à l'HV, commission déduite, moins tous "
-            .. "les composants (au prix de l'HV ou du marchand).",
-            "Most profitable when buying the reagents: AH sale after the cut, minus all reagents "
-            .. "(at AH or vendor price).",
-            "Am rentabelsten beim Kauf der Materialien: AH-Verkauf nach Gebühr, minus aller Materialien "
-            .. "(AH- oder Händlerpreis).",
-            "Lo más rentable comprando los componentes: venta en subasta con comisión descontada, menos todos "
-            .. "los componentes (precio de subasta o de vendedor).",
-            "O mais rentável comprando os componentes: venda no leilão menos a comissão, menos todos "
-            .. "os componentes (preço do leilão ou do vendedor).",
-            "Il più redditizio comprando i componenti: vendita all'asta meno la commissione, meno tutti "
-            .. "i componenti (prezzo d'asta o del mercante).")
+        return T("Le plus rentable en achetant tous les composants.", "Most profitable when buying all the reagents.",
+            "Am rentabelsten, wenn Sie alle Materialien kaufen.", "Lo más rentable comprando todos los componentes.",
+            "O mais rentável comprando todos os componentes.", "Il più redditizio comprando tutti i componenti.")
     end
-    return T("Le plus rentable avec vos composants : vente à l'HV, commission déduite, moins seulement ceux "
-        .. "qui vous manquent (ceux des sacs, de la banque et du courrier ne coûtent rien).",
-        "Most profitable with your reagents: AH sale after the cut, minus only the reagents you are missing "
-        .. "(those in bags, bank and mail cost nothing).",
-        "Am rentabelsten mit eigenen Materialien: AH-Verkauf nach Gebühr, minus nur der fehlenden "
-        .. "(die in Taschen, Bank und Post kosten nichts).",
-        "Lo más rentable con tus componentes: venta en subasta con comisión descontada, menos solo los que "
-        .. "te faltan (los de bolsas, banco y correo no cuestan nada).",
-        "O mais rentável com seus componentes: venda no leilão menos a comissão, menos só os que faltam "
-        .. "(os das bolsas, banco e correio não custam nada).",
-        "Il più redditizio con i tuoi componenti: vendita all'asta meno la commissione, meno solo quelli "
-        .. "che ti mancano (quelli in borse, banca e posta non costano nulla).")
+    return T("Le plus rentable avec les composants que vous avez déjà (sacs, banque, courrier).",
+        "Most profitable with the reagents you already have (bags, bank, mail).",
+        "Am rentabelsten mit den Materialien, die Sie schon haben (Taschen, Bank, Post).",
+        "Lo más rentable con los componentes que ya tienes (bolsas, banco, correo).",
+        "O mais rentável com os componentes que você já tem (bolsas, banco, correio).",
+        "Il più redditizio con i componenti che hai già (borse, banca, posta).")
 end
 
 -- Titres des colonnes quantité et montant du mode.
@@ -106,8 +79,8 @@ local function Heads(mode)
         return chance, T("Coût / point", "Cost / point", "Kosten / Punkt", "Coste / punto", "Custo / ponto",
             "Costo / punto")
     elseif mode == "resale" then
-        return chance, T("Par fabrication", "Per craft", "Pro Herstellung", "Por fabricación", "Por fabricação",
-            "Per fabbricazione")
+        return chance, T("Gain ou coût", "Gain or cost", "Gewinn / Kosten", "Ganancia o coste", "Ganho ou custo",
+            "Guadagno o costo")
     end
     local gain = T("Gain", "Gain", "Gewinn", "Ganancia", "Ganho", "Guadagno")
     if mode == "profit" then
@@ -151,23 +124,28 @@ local function ProfessionName(context)
     return MenuNames(nil)[1]
 end
 
+local function PerPoint()
+    return ns.GREY .. T(" / pt", " / pt", " / Pkt.", " / pto", " / pt", " / pt") .. "|r"
+end
+
 -- Chiffre d'une recette dans le mode.
 local function Figure(row, mode)
     if mode == "progress" then
         if not row.perPoint then
             return nil
         end
-        return (row.estimated and "~ " or "") .. ns.Money(row.perPoint) .. ns.GREY .. T(" / pt", " / pt", " / Pkt.",
-            " / pto", " / pt", " / pt") .. "|r"
+        return (row.estimated and "~ " or "") .. ns.Money(row.perPoint) .. PerPoint()
     elseif mode == "resale" then
         if not row.net then
             return nil
         end
-        -- Rouge : ce que coûte une fabrication ; vert : ce qu'elle rapporte. Gris : sans prix à l'HV, pas de revente.
-        if not row.value.saleNet then
-            return ns.GREY .. "- " .. ns.Money(row.net) .. " ?|r"
+        -- Vert : ce que rapporte une fabrication ; rouge : ce que coûte un point. Gris : sans prix à l'HV, pas de revente.
+        if not row.netPerPoint then
+            return ns.Signed(-row.net)
+        elseif not row.value.saleNet then
+            return ns.GREY .. "- " .. ns.Money(row.netPerPoint) .. "|r" .. PerPoint()
         end
-        return ns.Signed(-row.net)
+        return ns.Signed(-row.netPerPoint) .. PerPoint()
     elseif mode == "sale" then
         if row.saleOwned then
             return ns.Signed(row.saleOwned)
@@ -289,6 +267,7 @@ end
 local function Details(frame, context, row, out)
     local recipe = row.recipe
     local crafts = frame.crafts[recipe] or 1
+    local buy = context.buy
     for _, reagent in ipairs(row.value.reagents) do
         local item = reagent.item
         local need = reagent.quantity * crafts
@@ -306,7 +285,7 @@ local function Details(frame, context, row, out)
                         "Do vendedor, mais barato que no leilão.", "Dal mercante, meno caro che all'asta."), 0.6, 0.8, 1)
                 end
             end,
-            onClick = context.search and function() context.search(item) end,
+            onClick = buy and function() buy(item, need, own) end,
         }
     end
     local value = row.value
@@ -365,17 +344,19 @@ local function RecipeRow(frame, context, row, mode, open, focus)
                 "Adicionar os componentes de %d fabricação(ões) à minha lista",
                 "Aggiungi i componenti di %d fabbricazione/i alla mia lista"), crafts),
             onClick = function() ns.AddRecipeToList(recipe, crafts) end } },
-        -- Cliquer déplie ou replie la recette là où elle est ; en la dépliant,
-        -- elle devient la recette regardée (et choisie dans la fenêtre du jeu).
+        -- Un clic fait toujours la même chose : la recette devient celle qu'on
+        -- regarde, dépliée là où elle est, et elle est choisie dans la fenêtre
+        -- des métiers si elle est ouverte. Seule la flèche la replie (demandé
+        -- le 26 décembre 2026 : le clic repliait ou choisissait selon les cas).
         onClick = function()
-            if not open then
-                frame.state.focus = recipe
-                if context.live and C_TradeSkillUI.OpenRecipe then
-                    C_TradeSkillUI.OpenRecipe(recipe)
-                end
+            frame.state.focus = recipe
+            if context.choose then
+                context.choose(recipe)
             end
-            context.ToggleFold("r:" .. recipe, open)
+            context.SetOpen("r:" .. recipe, true)
+            context.Refresh()
         end,
+        onFold = function() context.ToggleFold("r:" .. recipe, open) end,
     }
 end
 
@@ -539,6 +520,7 @@ local function Draw(frame, context)
 
     -- La recette regardée : celle de la fenêtre du jeu aux métiers, sinon la dernière cliquée.
     local focus = context.selected and context.selected() or frame.state.focus
+    frame.state.focus = focus
     local rows = {}
     local focusAt
     if list and list.complete and not list.capped then
@@ -549,9 +531,9 @@ local function Draw(frame, context)
         if focus and context.IsOpen("r:" .. focus, nil) == nil then
             context.SetOpen("r:" .. focus, true)
         end
-        for i, row in ipairs(list.rows) do
+        local function Add(row, best)
             local isFocus = row.recipe == focus
-            local open = context.IsOpen("r:" .. row.recipe, i == 1)
+            local open = context.IsOpen("r:" .. row.recipe, best)
             rows[#rows + 1] = RecipeRow(frame, context, row, mode, open, isFocus)
             if isFocus then
                 focusAt = #rows
@@ -559,6 +541,13 @@ local function Draw(frame, context)
             if open then
                 Details(frame, context, row, rows)
             end
+        end
+        for i, row in ipairs(list.rows) do
+            Add(row, i == 1)
+        end
+        -- La recette regardée que le mode ne classe pas (grise, sans prix) : à la fin.
+        if focus and not focusAt and list.all[focus] then
+            Add(list.all[focus], false)
         end
         if list.hidden > 0 then
             rows[#rows + 1] = { indent = 0, text = ns.GREY .. format(ns.LevelingMode(mode)

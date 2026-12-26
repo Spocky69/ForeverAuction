@@ -117,7 +117,7 @@ local function SupplyRow(frame, context, mode, supply)
     local unchecked = frame.unchecked[mode]
     local checked = not unchecked[item]
     local need = supply.quantity * frame.counts[mode]
-    local own = ns.Owned(nil, item)
+    local own, buy = ns.Owned(nil, item), context.buy
     local remaining = max(0, need - own)
     local unit = ns.ReagentPrice(item)
     local bonus = supply.bonus and next(supply.bonus) and ns.StatDiffText(supply.bonus) or nil
@@ -132,7 +132,7 @@ local function SupplyRow(frame, context, mode, supply)
             context.Refresh()
         end,
         text = ns.ItemLabel(item) .. (bonus and ("  " .. bonus) or ""),
-        onClick = context.search and function() context.search(item) end,
+        onClick = buy and function() buy(item, need, own) end,
     }
     if remaining == 0 then
         entry.tag, entry.tagColor = "check", Kit.GREEN

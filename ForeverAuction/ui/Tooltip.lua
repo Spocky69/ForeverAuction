@@ -79,6 +79,29 @@ local function StackOf(tooltip)
     return count > 1 and math.floor(count) or 1
 end
 
+-- L'exemplaire de l'infobulle est-il lié, donc invendable à l'hôtel ? Lié, à la
+-- quête ou au compte compris ; « Lié quand équipé » et « quand utilisé » se
+-- vendent encore. La liaison est dans les premières lignes : au-delà, c'est
+-- celle de l'objet fabriqué, que l'infobulle d'une recette montre à la suite.
+local BINDING_LINES = 4
+
+local function IsBound(tooltipData)
+    local lines = tooltipData and tooltipData.lines
+    if type(lines) ~= "table" then
+        return false
+    end
+    local bindings = Enum and Enum.TooltipDataItemBinding
+    for index = 1, math.min(#lines, BINDING_LINES) do
+        local bonding, text = lines[index].bonding, lines[index].leftText
+        if bindings and bonding then
+            return bonding ~= bindings.BindOnEquip and bonding ~= bindings.BindOnUse
+        elseif text and (text == ITEM_SOULBOUND or text == ITEM_BIND_ON_PICKUP or text == ITEM_BIND_QUEST) then
+            return true
+        end
+    end
+    return false
+end
+
 -- Gain (vert) ou perte (rouge) à vendre [count] objets à l'hôtel plutôt
 -- qu'au marchand (demandé le 21 décembre 2026) : la vente à l'hôtel,
 -- commission de l'hôtel affiché déduite, moins ce que le marchand donne
@@ -97,11 +120,12 @@ end
 --   à gauche « Prix HV », la quantité en vente et [marks] (icônes de la liste) ;
 --   à droite le prix de la pile [count] (« x20 »), l'âge de son relevé,
 --   l'écart au prix habituel des 7 jours et le gain ou la perte d'une vente
---   à l'hôtel ([merchant] : prix du marchand à l'unité).
+--   à l'hôtel ([merchant] : prix du marchand à l'unité), sauf pour un
+--   exemplaire lié ([bound], demandé le 23 décembre 2026) : il ne se vend plus.
 -- Les options (page d'options) cachent la quantité, l'âge, l'écart et le
 -- gain. Le reste (24 h, hôtel, lignes de la liste, bon moment) est dans le
 -- volet ; le joueur ne veut pas du bon moment ici.
-function ns.TooltipLine(info, count, marks, merchant)
+function ns.TooltipLine(info, count, marks, merchant, bound)
     local label = info and info.quantity and not ns.Option("hideQuantity")
         and format(T("Prix HV (%s en vente)", "AH price (%s listed)", "AH-Preis (%s im Angebot)",
             "Precio en subasta (%s en venta)", "Preço no leilão (%s à venda)", "Prezzo all'asta (%s in vendita)"),
@@ -128,14 +152,14 @@ function ns.TooltipLine(info, count, marks, merchant)
         value = value .. "  " .. ns.Change(info.price, usual) .. ns.GREY
             .. T(" sur 7 j", " vs 7 d", " ggü. 7 T.", " vs 7 d", " vs 7 d", " vs 7 g") .. "|r"
     end
-    if not ns.Option("hideGain") then
+    if not bound and not ns.Option("hideGain") then
         value = value .. "  " .. SaleResult(info.price, count, merchant)
     end
     return label, value
 end
 ns.TOOLTIP_LABEL_COLOR = { LABEL_R, LABEL_G, LABEL_B }
 
-function ns.AddLines(tooltip, item, count)
+function ns.AddLines(tooltip, item, count, bound)
     -- Option : pas de ligne du tout (case « Prix dans l'infobulle » décochée).
     if ns.Option("hideTooltip") then
         return
@@ -146,7 +170,7 @@ function ns.AddLines(tooltip, item, count)
         return
     end
     local merchant = tonumber((select(11, ns.ItemInfo(item))))
-    local label, value = ns.TooltipLine(info, count, marks, merchant)
+    local label, value = ns.TooltipLine(info, count, marks, merchant, bound)
     tooltip:AddDoubleLine(label, value, LABEL_R, LABEL_G, LABEL_B, 1, 1, 1)
     tooltip:Show()
 end
@@ -172,7 +196,7 @@ local function OnItemTooltip(tooltip, tooltipData)
     end
     local item = ItemIdOf(tooltip, tooltipData)
     if item then
-        ns.AddLines(tooltip, item, StackOf(tooltip))
+        ns.AddLines(tooltip, item, StackOf(tooltip), IsBound(tooltipData))
     end
 end
 

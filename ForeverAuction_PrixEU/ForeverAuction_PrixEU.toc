@@ -9,7 +9,7 @@
 ## Notes: Auction house prices of the Europe region for Forever Auction, loaded only when you play there.
 ## Notes-frFR: Prix des hôtels des ventes de la région Europe pour Forever Auction, chargés seulement quand vous y jouez.
 ## Author: Spocky
-## Version: 1.2.0
+## Version: 1.3.0
 ## IconTexture: Interface\AddOns\ForeverAuction\Icon
 ## Category-enUS: Auctions
 ## Category-frFR: Ventes

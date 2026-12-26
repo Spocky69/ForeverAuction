@@ -1,7 +1,6 @@
--- Forever Auction : le volet à côté de la recherche de groupe et de la
--- carte du monde, avec les vues Donjon / Raid et Liste. Fermé d'office :
--- l'oreille, à gauche de la croix de la fenêtre, l'ouvre (le choix est
--- gardé par fenêtre).
+-- Forever Auction : la recherche de groupe et la carte du monde. Elles
+-- n'ouvrent pas la fenêtre de l'addon d'office : l'oreille, à gauche de leur
+-- croix, l'ouvre sur l'onglet Donjon / Raid (le choix est gardé par fenêtre).
 --
 -- Le client de Forever n'a pas de guide des donjons : la recherche de
 -- groupe (LFGParentFrame) et la carte (WorldMapFrame) sont là où l'on pense
@@ -12,7 +11,7 @@ local _, ns = ...
 
 local WINDOWS = {
     { host = "groupfinder", frame = "LFGParentFrame" },
-    { host = "worldmap", frame = "WorldMapFrame" },
+    { host = "worldmap", frame = "WorldMapFrame", apart = true },
 }
 
 local hooked = {}
@@ -20,12 +19,13 @@ local hooked = {}
 for _, window in ipairs(WINDOWS) do
     window.dock = ns.Dock.Create(window.host, {
         frame = function() return _G[window.frame] end,
-        views = { "prep", "list" },
+        home = "prep",
         shown = false,
+        apart = window.apart,
     })
 end
 
--- Accroche le volet aux fenêtres qui existent déjà.
+-- S'accroche aux fenêtres qui existent déjà.
 local function Hook()
     for _, window in ipairs(WINDOWS) do
         local frame = _G[window.frame]
